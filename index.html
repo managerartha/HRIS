@@ -940,6 +940,18 @@
           </div>
 
           <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
+            <!-- Filter persetujuan: nama karyawan & jenis pengajuan -->
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2 mb-3">
+              <div class="relative flex-1">
+                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400"><i class="fa-solid fa-magnifying-glass text-xs"></i></span>
+                <input type="text" id="apprFilterName" oninput="renderAdminApprovalsTable()" placeholder="Filter nama karyawan..." class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+              </div>
+              <select id="apprFilterType" onchange="renderAdminApprovalsTable()" class="sm:w-64 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold">
+                <option value="">Semua jenis pengajuan</option>
+              </select>
+              <button type="button" onclick="document.getElementById('apprFilterName').value=''; document.getElementById('apprFilterType').value=''; renderAdminApprovalsTable();" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-bold">Reset</button>
+            </div>
+            <p id="apprFilterInfo" class="hidden text-[11px] text-slate-500 mb-2"></p>
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse">
                 <thead>
@@ -4600,7 +4612,33 @@
         return;
       }
 
-      cachedData.requests.forEach(r => {
+      // Isi pilihan jenis pengajuan dari data yang ada, lalu terapkan filter nama & jenis
+      const typeSel = document.getElementById('apprFilterType');
+      const nameEl = document.getElementById('apprFilterName');
+      if (typeSel) {
+        const cur = typeSel.value;
+        const types = Array.from(new Set(cachedData.requests.map(r => String(r.TYPE || '').trim()).filter(Boolean))).sort();
+        typeSel.innerHTML = '<option value="">Semua jenis pengajuan</option>' + types.map(t => "<option value='" + esc(t) + "'>" + esc(t) + "</option>").join('');
+        typeSel.value = types.includes(cur) ? cur : '';
+      }
+      const qName = nameEl ? nameEl.value.trim().toLowerCase() : '';
+      const qType = typeSel ? typeSel.value : '';
+      const list = cachedData.requests.filter(r =>
+        (!qName || String(r.FULL_NAME || '').toLowerCase().includes(qName) || String(r.EMP_ID || '').toLowerCase().includes(qName)) &&
+        (!qType || String(r.TYPE || '').trim() === qType));
+      const info = document.getElementById('apprFilterInfo');
+      if (info) {
+        const filtered = qName || qType;
+        info.classList.toggle('hidden', !filtered);
+        info.innerText = filtered ? 'Menampilkan ' + list.length + ' dari ' + cachedData.requests.length + ' pengajuan (' +
+          list.filter(r => r.STATUS === 'PENDING').length + ' masih pending).' : '';
+      }
+      if (list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="py-4 text-center text-slate-400">Tidak ada pengajuan yang cocok dengan filter.</td></tr>';
+        return;
+      }
+
+      list.forEach(r => {
         let badge = '<span class="bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full text-[10px] font-bold">PENDING</span>';
         if (r.STATUS === 'APPROVED' || r.STATUS === 'DISETUJUI') badge = '<span class="bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full text-[10px] font-bold">DISETUJUI</span>';
         if (r.STATUS === 'REJECTED' || r.STATUS === 'DITOLAK') badge = '<span class="bg-red-100 text-red-700 px-2 py-0.5 rounded-full text-[10px] font-bold">DITOLAK</span>';
