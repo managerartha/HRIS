@@ -4058,6 +4058,22 @@
         return;
       }
 
+      // Pengganti Hari Libur: tidak boleh melebihi tabungan libur (dicek juga oleh server)
+      if (type === 'Pengganti Hari Libur') {
+        const reqDays = calculateReqDays(document.getElementById('reqStartDate').value, document.getElementById('reqEndDate').value || document.getElementById('reqStartDate').value);
+        const saldo = parseInt(currentUser.SAVED_HOLIDAYS || 0, 10) || 0;
+        const myId = String(currentUser.EMP_ID || '').trim().toUpperCase();
+        const pendingDays = (cachedData.requests || []).filter(r =>
+          String(r.EMP_ID || myId).trim().toUpperCase() === myId && String(r.STATUS || '').toUpperCase() === 'PENDING' &&
+          String(r.TYPE || '').toLowerCase().includes('pengganti')).reduce((a, r) => a + calculateReqDays(r.START_DATE, r.END_DATE), 0);
+        const avail = Math.max(0, saldo - pendingDays);
+        if (reqDays > avail) {
+          showToast('Tabungan libur tidak cukup: diajukan ' + reqDays + ' hari, tabungan libur tersedia ' + avail + ' hari' +
+            (pendingDays > 0 ? ' (' + pendingDays + ' hari sedang menunggu persetujuan)' : '') + '.', true);
+          return;
+        }
+      }
+
       if (btn) {
         btn.disabled = true;
         btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Mengunggah...';
@@ -4102,6 +4118,9 @@
         showToast(res.message);
         loadDashboardData();
       } else {
+        // Hapus baris sementara "REQ-NEW" bila server menolak pengajuan
+        cachedData.requests = cachedData.requests.filter(r => r !== newReqLocal);
+        renderUserRequestsTable();
         showToast(res.message, true);
       }
     }

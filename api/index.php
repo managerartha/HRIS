@@ -585,6 +585,7 @@ function action_submit_request(array $me, array $d): array
     if ($type === '' || !$start) return ['success' => false, 'message' => 'Jenis pengajuan dan tanggal wajib diisi.'];
     if ($end < $start) [$start, $end] = [$end, $start];
     if (is_annual_leave_type($type)) validate_annual_leave($me, $start, $end);
+    if (is_pengganti_type($type)) validate_pengganti($me['emp_id'], $start, $end, true);
 
     $doc = '-';
     $file = (string)($d['fileBase64'] ?? '');
@@ -603,6 +604,35 @@ function action_submit_request(array $me, array $d): array
     $msg = (stripos($type, 'Pengajuan') === 0 ? $type : 'Pengajuan ' . $type) . ' berhasil dikirim ke Admin!';
     if (is_ot_type($type)) $msg .= ' (' . $extra['ot_hours'] . ' jam, perkiraan upah lembur ' . rp((int)$extra['ot_pay']) . ')';
     return ['success' => true, 'message' => $msg];
+}
+
+/** Pengajuan "Pengganti Hari Libur" (memakai tabungan libur). */
+function is_pengganti_type(string $type): bool
+{
+    $t = strtolower($type);
+    return str_contains($t, 'pengganti') && !str_contains($t, 'tabung') && !str_contains($t, 'menabung') && !str_contains($t, 'cuti');
+}
+
+/**
+ * Pengganti Hari Libur tidak boleh melebihi tabungan libur.
+ * Saat mengajukan, pengajuan Pengganti lain yang masih PENDING ikut dihitung agar tidak bisa diakali dengan beberapa pengajuan.
+ */
+function validate_pengganti(string $empId, string $start, string $end, bool $countPending, ?string $excludeReqId = null): void
+{
+    $days = days_between($start, $end);
+    $saldo = (int)(q_one('SELECT saved_holidays FROM users WHERE emp_id = ?', [$empId])['saved_holidays'] ?? 0);
+    $pending = 0;
+    if ($countPending) {
+        foreach (q_all("SELECT req_id, type, start_date, end_date FROM requests WHERE emp_id = ? AND status = 'PENDING'", [$empId]) as $r) {
+            if ($r['req_id'] !== $excludeReqId && is_pengganti_type($r['type'])) $pending += days_between($r['start_date'], $r['end_date']);
+        }
+    }
+    $available = max(0, $saldo - $pending);
+    if ($days > $available) {
+        $msg = 'Tabungan libur tidak cukup: diajukan ' . $days . ' hari, tabungan libur tersedia ' . $available . ' hari';
+        if ($pending > 0) $msg .= ' (saldo ' . $saldo . ' hari, ' . $pending . ' hari sedang diajukan & menunggu persetujuan)';
+        throw new ApiError($msg . '.');
+    }
 }
 
 /** Hitung perkiraan upah lembur sebelum diajukan (untuk ditampilkan di form). */
@@ -650,6 +680,15 @@ function action_update_request_status(array $me, array $d): array
         if ($r['status'] !== 'PENDING') {
             $pdo->rollBack();
             return ['success' => false, 'message' => 'Pengajuan ' . $r['req_id'] . ' sudah diproses sebelumnya (' . $r['status'] . ').'];
+        }
+        // Pengganti Hari Libur tidak bisa disetujui bila tabungan libur karyawan sudah tidak cukup
+        if (is_approved($status) && is_pengganti_type($r['type'])) {
+            try {
+                validate_pengganti($r['emp_id'], $r['start_date'], $r['end_date'], false);
+            } catch (ApiError $e) {
+                $pdo->rollBack();
+                return ['success' => false, 'message' => 'Tidak bisa disetujui. ' . $e->getMessage() . ' Silakan tolak pengajuan ini.'];
+            }
         }
         $note = trim((string)($d['adminNote'] ?? ''));
         q('UPDATE requests SET status = ?, approved_by = ?, approved_at = NOW(), admin_note = ? WHERE req_id = ?',
