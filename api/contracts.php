@@ -324,12 +324,17 @@ function data_url_bytes(?string $dataUrl): string
 
 function contract_logo(): ?array
 {
+    $url = trim(ccfg('LOGO_URL', ''));
+    $bundled = __DIR__ . '/assets/logo-kontrak.jpg';
+    if (($url === '' || $url === CONTRACT_DEFAULT_LOGO) && is_file($bundled) && ($sz = @getimagesize($bundled))) {
+        return [$bundled, $sz[0], $sz[1]];
+    }
+    if ($url === '') $url = CONTRACT_DEFAULT_LOGO;
     $dir = contract_private_dir();
-    $file = $dir . '/logo.jpg';
-    $fail = $dir . '/logo.fail';
+    $file = $dir . '/logo-' . substr(md5($url), 0, 10) . '.jpg';
+    $fail = $dir . '/logo-' . substr(md5($url), 0, 10) . '.fail';
     if (is_file($file) && ($sz = @getimagesize($file))) return [$file, $sz[0], $sz[1]];
     if (is_file($fail) && filemtime($fail) > time() - 86400) return null; // jangan coba unduh berulang-ulang
-    $url = ccfg('LOGO_URL', CONTRACT_DEFAULT_LOGO);
     $bytes = '';
     if (function_exists('curl_init')) {
         $ch = curl_init($url);
@@ -355,47 +360,99 @@ class HrisContractPdf extends FPDF
     {
         $y = 10;
         if ($this->logo) {
-            $h = 13; $w = min(70, $h * $this->logo[1] / max(1, $this->logo[2]));
-            $this->Image($this->logo[0], 20, $y, $w, $h);
+            // jaga proporsi asli logo (tidak gepeng)
+            $ratio = $this->logo[1] / max(1, $this->logo[2]);
+            $h = 11; $w = $h * $ratio;
+            if ($w > 75) { $w = 75; $h = $w / $ratio; }
+            $this->Image($this->logo[0], 20, $y + (11 - $h) / 2, $w, $h);
         } else {
             $this->SetXY(20, $y + 1);
-            $this->SetFont('Helvetica', 'B', 13); $this->SetTextColor(15, 23, 42);
+            $this->SetFont('Helvetica', 'B', 13); $this->SetTextColor(22, 36, 71);
             $this->Cell(90, 6, 'ARTHA SAFETY INDONESIA', 0, 2);
             $this->SetFont('Helvetica', '', 8); $this->SetTextColor(100, 116, 139);
             $this->Cell(90, 4, 'Empowering Safety Champions', 0, 0);
         }
-        $this->SetFont('Helvetica', '', 8); $this->SetTextColor(100, 116, 139);
-        $this->SetXY(120, $y + 2); $this->Cell(70, 5, 'www.arthasafetyindonesia.co.id', 0, 0, 'R');
-        $this->SetDrawColor(30, 41, 59); $this->SetLineWidth(0.4);
-        $this->Line(20, $y + 17, 190, $y + 17);
+        $this->SetFont('Helvetica', '', 8); $this->SetTextColor(71, 85, 105);
+        $this->SetXY(120, $y + 3); $this->Cell(70, 5, 'www.arthasafetyindonesia.co.id', 0, 0, 'R');
+        $this->SetDrawColor(148, 163, 184); $this->SetLineWidth(0.3);
+        $this->Line(20, $y + 16, 190, $y + 16);
         if ($this->draftLabel !== '') {
-            $this->SetXY(20, $y + 18.5); $this->SetFont('Helvetica', 'B', 8); $this->SetTextColor(220, 38, 38);
+            $this->SetXY(20, $y + 17.5); $this->SetFont('Helvetica', 'B', 8); $this->SetTextColor(220, 38, 38);
             $this->Cell(170, 4, pdf_txt($this->draftLabel), 0, 0, 'C');
         }
         $this->SetTextColor(0, 0, 0);
         $this->SetXY($this->lm, 34);
     }
 
+    /** Ikon kecil kotak hijau toska di footer: 'phone' | 'pin' | 'web'. */
+    function footIcon(float $x, float $y, string $kind): void
+    {
+        $this->SetFillColor(45, 212, 191);
+        $this->Rect($x, $y, 4.2, 4.2, 'F');
+        $this->SetFillColor(255, 255, 255); $this->SetDrawColor(255, 255, 255); $this->SetLineWidth(0.3);
+        $cx = $x + 2.1; $cy = $y + 2.1;
+        if ($kind === 'phone') {
+            $this->Rect($cx - 0.8, $cy - 1.4, 1.6, 2.8, 'D');
+            $this->Rect($cx - 0.25, $cy + 0.85, 0.5, 0.3, 'F');
+        } elseif ($kind === 'pin') {
+            $this->Ellipse($cx, $cy - 0.4, 1.0, 1.0, 'F');
+            $this->Line($cx - 0.6, $cy + 0.1, $cx, $cy + 1.6); $this->Line($cx + 0.6, $cy + 0.1, $cx, $cy + 1.6);
+        } else {
+            $this->Ellipse($cx, $cy, 1.4, 1.4, 'D');
+            $this->Line($cx - 1.4, $cy, $cx + 1.4, $cy);
+            $this->Ellipse($cx, $cy, 0.6, 1.4, 'D');
+        }
+    }
+
+    function Ellipse(float $x, float $y, float $rx, float $ry, string $style = 'D'): void
+    {
+        $op = $style === 'F' ? 'f' : ($style === 'FD' || $style === 'DF' ? 'B' : 'S');
+        $lx = 4 / 3 * (M_SQRT2 - 1) * $rx; $ly = 4 / 3 * (M_SQRT2 - 1) * $ry;
+        $k = $this->k; $h = $this->h;
+        $this->_out(sprintf('%.2F %.2F m %.2F %.2F %.2F %.2F %.2F %.2F c', ($x + $rx) * $k, ($h - $y) * $k,
+            ($x + $rx) * $k, ($h - ($y - $ly)) * $k, ($x + $lx) * $k, ($h - ($y - $ry)) * $k, $x * $k, ($h - ($y - $ry)) * $k));
+        $this->_out(sprintf('%.2F %.2F %.2F %.2F %.2F %.2F c', ($x - $lx) * $k, ($h - ($y - $ry)) * $k,
+            ($x - $rx) * $k, ($h - ($y - $ly)) * $k, ($x - $rx) * $k, ($h - $y) * $k));
+        $this->_out(sprintf('%.2F %.2F %.2F %.2F %.2F %.2F c', ($x - $rx) * $k, ($h - ($y + $ly)) * $k,
+            ($x - $lx) * $k, ($h - ($y + $ry)) * $k, $x * $k, ($h - ($y + $ry)) * $k));
+        $this->_out(sprintf('%.2F %.2F %.2F %.2F %.2F %.2F c %s', ($x + $lx) * $k, ($h - ($y + $ry)) * $k,
+            ($x + $rx) * $k, ($h - ($y + $ly)) * $k, ($x + $rx) * $k, ($h - $y) * $k, $op));
+    }
+
     function Footer()
     {
-        $this->SetFont('Helvetica', '', 7.5); $this->SetTextColor(51, 65, 85);
-        $lines = ['0812-6363-6376', 'Ruko De Mercy Square No R8. JL Kapten Haryadi Komp.', 'Merapi Regency Sardonoharjo, Ngaglik, Sleman Yogyakarta',
-            'www.arthasafetyindonesia.co.id', 'info@arthasafetyindonesia.co.id'];
-        $y = 297 - 34;
-        foreach ($lines as $l) { $this->SetXY(100, $y); $this->Cell(90, 3.6, $l, 0, 0, 'R'); $y += 3.6; }
-        // pita warna bawah (biru -> hijau toska)
-        $steps = 30;
+        $tx = 184; // teks rata kanan sampai x=184, ikon di x=185.8
+        $this->SetTextColor(51, 65, 85);
+        $groups = [
+            ['phone', ['0812-6363-6376']],
+            ['pin', ['Ruko De Mercy Square No R8. JL Kapten Haryadi Komp.', 'Merapi Regency Sardonoharjo, Ngaglik, Sleman Yogyakarta']],
+            ['web', ['www.arthasafetyindonesia.co.id', 'info@arthasafetyindonesia.co.id']],
+        ];
+        $y = 297 - 37;
+        foreach ($groups as [$icon, $lines]) {
+            $blockH = count($lines) * 3.4;
+            $this->footIcon($tx + 1.8, $y + ($blockH - 4.2) / 2, $icon);
+            foreach ($lines as $i => $l) {
+                $this->SetFont('Helvetica', '', 7.2);
+                $this->SetTextColor($icon === 'web' && $i === 0 ? 37 : 51, $icon === 'web' && $i === 0 ? 99 : 65, $icon === 'web' && $i === 0 ? 235 : 85);
+                $this->SetXY(90, $y); $this->Cell($tx - 90, 3.4, $l, 0, 0, 'R');
+                $y += 3.4;
+            }
+            $y += 1.4;
+        }
+        // pita warna bawah (biru muda -> hijau toska), selebar halaman seperti kop asli
+        $steps = 40; $top = 297 - 11; $bw = 210 / $steps;
         for ($i = 0; $i < $steps; $i++) {
             $t = $i / ($steps - 1);
-            $this->SetFillColor((int)(37 + (52 - 37) * $t), (int)(99 + (211 - 99) * $t), (int)(235 + (153 - 235) * $t));
-            $this->Rect(20 + $i * (170 / $steps), 297 - 13, 170 / $steps + 0.2, 4, 'F');
+            $this->SetFillColor((int)(96 + (94 - 96) * $t), (int)(165 + (234 - 165) * $t), (int)(250 + (212 - 250) * $t));
+            $this->Rect($i * $bw, $top, $bw + 0.2, 5, 'F');
         }
-        $this->SetXY(20, 297 - 8.5); $this->SetFont('Helvetica', '', 7); $this->SetTextColor(148, 163, 184);
+        $this->SetXY(20, 297 - 5.5); $this->SetFont('Helvetica', '', 7); $this->SetTextColor(148, 163, 184);
         $this->Cell(170, 4, 'Halaman ' . $this->PageNo() . ' dari {nb}', 0, 0, 'C');
         $this->SetTextColor(0, 0, 0);
     }
 
-    function bottomLimit(): float { return 297 - 38; }
+    function bottomLimit(): float { return 297 - 40; }
 
     function ensureSpace(float $h): void
     {
