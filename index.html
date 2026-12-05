@@ -306,6 +306,10 @@
               <i class="fa-solid fa-clipboard-check w-5"></i> Persetujuan
               <span id="badgePendingCount" class="ml-auto bg-amber-400 text-slate-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full hidden">0</span>
             </button>
+            <button onclick="switchTab('adminContracts')" id="nav-adminContracts" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 transition text-left relative hidden">
+              <i class="fa-solid fa-file-contract w-5"></i> <span id="navContractsLabel">Kontrak Karyawan</span>
+              <span id="badgeContractCount" class="ml-auto bg-amber-400 text-slate-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full hidden">0</span>
+            </button>
             <button onclick="openAttendanceReportModal()" id="nav-adminReport" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 transition text-left text-amber-300">
               <i class="fa-solid fa-file-pdf w-5"></i> Laporan Presensi (PDF)
             </button>
@@ -424,6 +428,9 @@
           </div>
 
           <!-- KARTU STATUS SAYA HARI INI -->
+          <!-- Pengingat kontrak kerja (tanda tangan / evaluasi / perpanjangan) -->
+          <div id="contractAlertBox" class="hidden bg-indigo-50 border border-indigo-200 rounded-2xl p-4 space-y-2"></div>
+
           <div id="todayStatusCard" class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-100 flex flex-col sm:flex-row sm:items-center gap-4">
             <div class="flex items-center gap-3 flex-1 min-w-0">
               <div id="todayStatusIcon" class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center text-xl shrink-0"><i class="fa-solid fa-fingerprint"></i></div>
@@ -754,6 +761,19 @@
             <p class="text-xs text-slate-500">Arsip dokumen legal karyawan PT Artha Safety Indonesia</p>
           </div>
 
+          <!-- Kontrak kerja digital (tanda tangan di HRIS) -->
+          <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-100 space-y-3">
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-xl shrink-0"><i class="fa-solid fa-file-signature"></i></div>
+              <div>
+                <h3 class="text-base font-extrabold text-slate-800">Kontrak Kerja Saya</h3>
+                <p class="text-xs text-slate-500">Baca, tanda tangani, dan unduh kontrak kerja Anda secara digital.</p>
+              </div>
+            </div>
+            <div id="myContractList" class="space-y-2"><p class="text-xs text-slate-400 py-3 text-center">Memuat...</p></div>
+          </div>
+
+
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 flex flex-col justify-between">
               <div class="space-y-4">
@@ -928,6 +948,128 @@
                 </thead>
                 <tbody id="tblAdminDuties" class="text-xs divide-y divide-slate-100">
                 </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="view-adminContracts" class="tab-content hidden space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-extrabold text-slate-900" id="contractViewTitle">Kontrak Karyawan</h2>
+              <p class="text-xs text-slate-500" id="contractViewSub">Kontrak digital, pengingat H-30, evaluasi & perpanjangan</p>
+            </div>
+            <div id="contractAdminButtons" class="flex flex-wrap gap-2">
+              <button onclick="openContractForm()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl inline-flex items-center gap-2"><i class="fa-solid fa-plus"></i> Buat Kontrak</button>
+              <button onclick="openContractForm(null, true)" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl inline-flex items-center gap-2"><i class="fa-solid fa-calendar-plus"></i> Input Kontrak Berjalan</button>
+              <button onclick="toggleContractSettings()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl inline-flex items-center gap-2"><i class="fa-solid fa-gear"></i> Pengaturan</button>
+            </div>
+          </div>
+
+          <!-- Pengaturan kontrak (Admin) -->
+          <div id="contractSettingsCard" class="hidden bg-white rounded-2xl p-5 shadow-sm border border-slate-100 space-y-5">
+            <div>
+              <h3 class="font-extrabold text-sm text-slate-800"><i class="fa-brands fa-google-drive text-emerald-600"></i> Google Drive pribadi (penyimpanan PDF)</h3>
+              <p class="text-[11px] text-slate-500 mt-1">PDF kontrak & evaluasi dikirim ke folder <b>"HRIS - Dokumen Karyawan"</b> di Google Drive Anda melalui Google Apps Script. Panduan pemasangan ada di file <b>apps-script/KontrakDrive.gs</b>.</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-bold text-slate-600 mb-1">URL Web App Apps Script (berakhiran /exec)</label>
+                  <input type="text" id="kDriveUrl" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-bold text-slate-600 mb-1">Kunci rahasia (salin juga ke KUNCI_RAHASIA di Apps Script)</label>
+                  <div class="flex gap-2">
+                    <input type="text" id="kDriveSecret" class="flex-1 min-w-0 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono">
+                    <button type="button" onclick="generateDriveSecret()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold shrink-0">Buat kunci</button>
+                    <button type="button" onclick="copyDriveSecret()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold shrink-0"><i class="fa-regular fa-copy"></i></button>
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 mt-3">
+                <button type="button" onclick="testContractDrive()" class="px-3 py-2 bg-slate-800 text-white rounded-xl text-xs font-bold"><i class="fa-solid fa-plug"></i> Tes koneksi</button>
+                <span id="kDriveStatus" class="text-[11px] font-semibold text-slate-500"></span>
+              </div>
+            </div>
+
+            <div class="border-t border-slate-100 pt-4">
+              <h3 class="font-extrabold text-sm text-slate-800"><i class="fa-solid fa-signature text-emerald-600"></i> Tanda tangan Direktur (Pihak Pertama)</h3>
+              <p class="text-[11px] text-slate-500 mt-1">Minta Pak Direktur menggambar tanda tangan sekali di sini. Tanda tangan ini dipakai otomatis pada setiap kontrak yang diterbitkan.</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+                <div><label class="block text-xs font-bold text-slate-600 mb-1">Nama Direktur</label><input type="text" id="kDirName" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"></div>
+                <div><label class="block text-xs font-bold text-slate-600 mb-1">Jabatan</label><input type="text" id="kDirTitle" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"></div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+                <div>
+                  <p class="text-[11px] font-bold text-slate-500 mb-1">Tanda tangan tersimpan</p>
+                  <div id="kDirSigPreview" class="h-[140px] rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center text-[11px] text-slate-400">Belum ada</div>
+                </div>
+                <div>
+                  <p class="text-[11px] font-bold text-slate-500 mb-1">Gambar tanda tangan baru</p>
+                  <canvas id="kDirSigPad" class="sig-pad w-full h-[140px] rounded-xl border-2 border-dashed border-slate-300 bg-white"></canvas>
+                  <button type="button" onclick="dirSigPad && dirSigPad.clear()" class="mt-1 text-[11px] font-bold text-slate-500 hover:text-red-600"><i class="fa-solid fa-eraser"></i> Hapus coretan</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="border-t border-slate-100 pt-4">
+              <h3 class="font-extrabold text-sm text-slate-800"><i class="fa-solid fa-user-check text-emerald-600"></i> Penilai evaluasi kontrak per divisi</h3>
+              <p class="text-[11px] text-slate-500 mt-1">Divisi yang tidak diatur dievaluasi langsung oleh Admin HR. Penilai hanya melihat data evaluasi (tanpa gaji & isi kontrak).</p>
+              <div id="kEvaluatorRows" class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3"></div>
+            </div>
+
+            <div class="border-t border-slate-100 pt-4">
+              <h3 class="font-extrabold text-sm text-slate-800"><i class="fa-solid fa-file-lines text-emerald-600"></i> Template isi kontrak</h3>
+              <details class="text-[11px] text-slate-500 mt-1">
+                <summary class="cursor-pointer font-bold text-slate-600">Cara menulis template (klik)</summary>
+                <div class="mt-2 space-y-1 bg-slate-50 rounded-xl p-3">
+                  <p><code>= JUDUL</code> → baris tebal di tengah (judul / PASAL). <code>## Ayat 1</code> → label tebal.</p>
+                  <p><code>&gt; teks</code> → paragraf menjorok. <code>1. teks</code> / <code>a. teks</code> → daftar bernomor.</p>
+                  <p><code>- 1. Nama | isi</code> → baris data pihak. <code>-- Dibuat di | isi</code> → baris data biasa. <code>**teks**</code> → huruf tebal.</p>
+                  <p><code>[[HALAMAN BARU]]</code> → pindah halaman. Tanda tangan kedua pihak ditambahkan otomatis di akhir.</p>
+                  <p>Kata otomatis: <code>{{NAMA}} {{ALAMAT}} {{TTL}} {{JENIS_KELAMIN}} {{NO_KTP}} {{NO_HP}} {{JABATAN}} {{GAJI}} {{GAJI_TERBILANG}} {{TANGGAL_MULAI}} {{TANGGAL_SELESAI}} {{DURASI}} {{KE}} {{KE_HURUF}} {{NOMOR}} {{STATUS_KERJA}} {{KALIMAT_MENERIMA}} {{KALIMAT_MASA_KERJA}} {{NAMA_DIREKTUR}} {{JABATAN_DIREKTUR}} {{TEMPAT_DIBUAT}} {{TANGGAL_DIBUAT}}</code></p>
+                </div>
+              </details>
+              <textarea id="kTemplate" rows="12" class="mt-2 w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[11px] font-mono"></textarea>
+              <button type="button" onclick="resetContractTemplate()" class="text-[11px] font-bold text-slate-500 hover:text-emerald-700"><i class="fa-solid fa-rotate-left"></i> Kembalikan template bawaan</button>
+              <div class="mt-3">
+                <label class="block text-xs font-bold text-slate-600 mb-1">URL logo kop surat (PNG/JPG)</label>
+                <input type="text" id="kLogoUrl" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+              </div>
+            </div>
+
+            <div class="flex justify-end">
+              <button type="button" id="btnSaveContractSettings" onclick="saveContractSettings()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold">Simpan Pengaturan Kontrak</button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2 mb-3">
+              <div class="relative flex-1">
+                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400"><i class="fa-solid fa-magnifying-glass text-xs"></i></span>
+                <input type="text" id="kFilterName" oninput="renderContractsTable()" placeholder="Filter nama karyawan..." class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+              </div>
+              <select id="kFilterStatus" onchange="renderContractsTable()" class="sm:w-56 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold">
+                <option value="">Semua status</option>
+                <option value="SOON">Habis ≤ 30 hari / sudah habis</option>
+                <option value="MENUNGGU_TTD">Menunggu tanda tangan</option>
+                <option value="AKTIF">Aktif</option>
+                <option value="SELESAI">Selesai</option>
+                <option value="BATAL">Batal</option>
+              </select>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="text-[10px] font-bold text-slate-400 uppercase border-b border-slate-100">
+                    <th class="py-3 px-3">Karyawan</th>
+                    <th class="py-3 px-3">Kontrak</th>
+                    <th class="py-3 px-3">Masa Kontrak</th>
+                    <th class="py-3 px-3">Status</th>
+                    <th class="py-3 px-3">Evaluasi</th>
+                    <th class="py-3 px-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="tblContracts" class="text-xs divide-y divide-slate-50"></tbody>
               </table>
             </div>
           </div>
@@ -1575,6 +1717,155 @@
           <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md">Simpan ke Kalender</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ================= KONTRAK: form buat / input berjalan ================= -->
+  <div id="modalContractForm" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-start justify-center hidden p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl space-y-4 border border-slate-100 my-6">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="font-extrabold text-base text-slate-800" id="kFormTitle">Buat Kontrak Kerja</h3>
+        <button onclick="closeContractForm()" class="text-slate-400 hover:text-slate-600 text-lg"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form id="formContract" onsubmit="event.preventDefault(); submitContractForm();" class="space-y-4">
+        <input type="hidden" id="kId"><input type="hidden" id="kLegacy"><input type="hidden" id="kRenewFrom">
+        <p id="kLegacyNote" class="hidden text-[11px] bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-600">Untuk kontrak yang <b>sudah berjalan</b> (kertas). Cukup isi tanggalnya agar pengingat H-30 & evaluasi aktif. Perpanjangan berikutnya otomatis memakai kontrak digital.</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-600 mb-1">Karyawan</label>
+            <select id="kEmp" required onchange="onContractEmpChange()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Kontrak ke-</label>
+            <input type="number" id="kSeq" min="1" required value="1" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Jenis</label>
+            <select id="kType" onchange="onContractTypeChange()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold">
+              <option value="PKWT">PKWT (kontrak / waktu tertentu)</option>
+              <option value="PKWTT">PKWTT (karyawan tetap)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal mulai</label>
+            <input type="date" id="kStart" required onchange="onContractStartChange()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+          </div>
+          <div id="kEndWrap">
+            <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal selesai</label>
+            <input type="date" id="kEnd" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Jabatan</label>
+            <input type="text" id="kPosition" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+          </div>
+          <div class="k-full">
+            <label class="block text-xs font-bold text-slate-600 mb-1">Gaji pokok (Rp)</label>
+            <input type="number" id="kSalary" min="0" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+          </div>
+        </div>
+
+        <div class="k-full space-y-3">
+          <p class="text-[11px] font-extrabold text-slate-500 uppercase border-t border-slate-100 pt-3">Data Pihak Kedua (tercantum di kontrak)</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="sm:col-span-2"><label class="block text-xs font-bold text-slate-600 mb-1">Alamat</label><input type="text" id="kAddress" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"></div>
+            <div><label class="block text-xs font-bold text-slate-600 mb-1">Tempat, tanggal lahir</label><input type="text" id="kBirth" placeholder="Sleman, 27 Oktober 1994" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"></div>
+            <div><label class="block text-xs font-bold text-slate-600 mb-1">Jenis kelamin</label>
+              <select id="kGender" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"><option value="">- pilih -</option><option>Laki-laki</option><option>Perempuan</option></select></div>
+            <div><label class="block text-xs font-bold text-slate-600 mb-1">No KTP</label><input type="text" id="kKtp" inputmode="numeric" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"></div>
+            <div><label class="block text-xs font-bold text-slate-600 mb-1">No HP</label><input type="text" id="kPhone" inputmode="tel" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"></div>
+          </div>
+          <p class="text-[11px] font-extrabold text-slate-500 uppercase border-t border-slate-100 pt-3">Dokumen</p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-3"><label class="block text-xs font-bold text-slate-600 mb-1">Nomor kontrak <span class="font-normal text-slate-400">(kosongkan = otomatis)</span></label><input type="text" id="kNo" placeholder="05/001/SPK/PT-ARSINDO/I/2026" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"></div>
+            <div><label class="block text-xs font-bold text-slate-600 mb-1">Dibuat di</label><input type="text" id="kPlace" value="Sleman" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"></div>
+            <div><label class="block text-xs font-bold text-slate-600 mb-1">Tanggal dibuat</label><input type="date" id="kDocDate" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"></div>
+          </div>
+          <div>
+            <div class="flex items-center justify-between">
+              <label class="block text-xs font-bold text-slate-600 mb-1">Isi kontrak <span class="font-normal text-slate-400">(kata dalam {{ }} terisi otomatis; ubah Pasal 6 dll bila perlu)</span></label>
+              <button type="button" onclick="document.getElementById('kBody').value = contractConfig.TEMPLATE || ''" class="text-[10px] font-bold text-slate-500 hover:text-emerald-700">Pakai template</button>
+            </div>
+            <textarea id="kBody" rows="10" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[11px] font-mono"></textarea>
+          </div>
+        </div>
+        <p id="kFormWarning" class="hidden text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-3"></p>
+        <div class="flex flex-col sm:flex-row gap-2 sm:justify-end border-t border-slate-100 pt-4">
+          <button type="button" onclick="closeContractForm()" class="px-4 py-2.5 bg-slate-100 text-slate-600 rounded-xl text-xs font-bold">Batal</button>
+          <button type="button" id="btnPreviewContract" onclick="previewContractForm()" class="k-full px-4 py-2.5 bg-slate-800 text-white rounded-xl text-xs font-bold"><i class="fa-solid fa-eye"></i> Pratinjau PDF</button>
+          <button type="submit" id="btnSubmitContract" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold">Terbitkan & Kirim ke Karyawan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= KONTRAK: baca & tanda tangan (karyawan) ================= -->
+  <div id="modalSignContract" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-start justify-center hidden p-0 sm:p-4 overflow-y-auto">
+    <div class="bg-white sm:rounded-3xl max-w-2xl w-full p-4 sm:p-6 shadow-2xl space-y-4 border border-slate-100 sm:my-6 min-h-full sm:min-h-0">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="font-extrabold text-base text-slate-800">Baca & Tanda Tangani Kontrak</h3>
+        <button onclick="closeSignContract()" class="text-slate-400 hover:text-slate-600 text-lg"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="flex items-center justify-between gap-2 text-[11px]">
+        <span class="text-slate-500">Bacalah seluruh isi kontrak sampai selesai.</span>
+        <button type="button" onclick="viewContractPdf(signingContractId)" class="font-bold text-indigo-600 hover:underline shrink-0"><i class="fa-solid fa-file-pdf"></i> Lihat versi PDF</button>
+      </div>
+      <div id="signContractBody" class="contract-doc max-h-[55vh] overflow-y-auto border border-slate-200 rounded-2xl p-4 sm:p-6 bg-white text-[13px] leading-relaxed text-slate-800"></div>
+      <label class="flex items-start gap-2 text-xs font-semibold text-slate-700">
+        <input type="checkbox" id="signAgree" class="mt-0.5 w-4 h-4 accent-emerald-600">
+        <span>Saya telah membaca, memahami, dan menyetujui seluruh isi perjanjian kerja ini, dan menandatanganinya secara elektronik dengan sadar tanpa paksaan.</span>
+      </label>
+      <div>
+        <div class="flex items-center justify-between mb-1">
+          <p class="text-xs font-bold text-slate-600">Tanda tangan Anda (gambar dengan jari / mouse)</p>
+          <button type="button" onclick="empSigPad && empSigPad.clear()" class="text-[11px] font-bold text-slate-500 hover:text-red-600"><i class="fa-solid fa-eraser"></i> Ulangi</button>
+        </div>
+        <canvas id="empSigPad" class="sig-pad w-full h-[170px] rounded-2xl border-2 border-dashed border-slate-300 bg-white"></canvas>
+      </div>
+      <div class="flex flex-col sm:flex-row gap-2 sm:justify-end">
+        <button type="button" onclick="closeSignContract()" class="px-4 py-2.5 bg-slate-100 text-slate-600 rounded-xl text-xs font-bold">Nanti saja</button>
+        <button type="button" id="btnSignContract" onclick="submitSignContract()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold"><i class="fa-solid fa-signature"></i> Tanda Tangani Kontrak</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= KONTRAK: evaluasi ================= -->
+  <div id="modalContractEval" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-start justify-center hidden p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl space-y-4 border border-slate-100 my-6">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="font-extrabold text-base text-slate-800">Evaluasi Karyawan Kontrak</h3>
+        <button onclick="closeContractEval()" class="text-slate-400 hover:text-slate-600 text-lg"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="evalHeader" class="bg-slate-50 rounded-2xl p-3 text-xs"></div>
+      <div id="evalAspects" class="space-y-3"></div>
+      <div>
+        <p class="text-xs font-bold text-slate-600 mb-1">Rekomendasi</p>
+        <div id="evalRecs" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-600 mb-1">Catatan penilai</label>
+        <textarea id="evalNotes" rows="3" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs" placeholder="Kelebihan, hal yang perlu ditingkatkan, usulan..."></textarea>
+      </div>
+      <p class="text-[11px] text-slate-500"><i class="fa-solid fa-circle-info"></i> Rekap kehadiran (hadir, telat, cuti, sakit, izin) selama masa kontrak diambil otomatis dari HRIS dan dicetak di PDF evaluasi.</p>
+      <div class="flex flex-col sm:flex-row gap-2 sm:justify-end">
+        <button type="button" id="btnEvalPdf" onclick="viewContractPdf(evalContractId, 'evaluation')" class="hidden px-4 py-2.5 bg-slate-800 text-white rounded-xl text-xs font-bold"><i class="fa-solid fa-file-pdf"></i> PDF Evaluasi</button>
+        <button type="button" onclick="closeContractEval()" class="px-4 py-2.5 bg-slate-100 text-slate-600 rounded-xl text-xs font-bold">Tutup</button>
+        <button type="button" id="btnSaveEval" onclick="submitContractEval()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold">Simpan Evaluasi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= Penampil PDF ================= -->
+  <div id="modalPdfViewer" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-[60] flex items-center justify-center hidden p-2 sm:p-4">
+    <div class="bg-white rounded-2xl w-full max-w-4xl h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-100">
+        <p id="pdfViewerTitle" class="text-xs font-extrabold text-slate-800 truncate">Dokumen</p>
+        <div class="flex items-center gap-2 shrink-0">
+          <a id="pdfViewerDownload" href="#" download="dokumen.pdf" class="px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-[11px] font-bold"><i class="fa-solid fa-download"></i> Unduh</a>
+          <button onclick="closePdfViewer()" class="px-3 py-1.5 bg-slate-100 text-slate-600 rounded-lg text-[11px] font-bold">Tutup</button>
+        </div>
+      </div>
+      <iframe id="pdfViewerFrame" class="flex-1 w-full bg-slate-100" title="PDF"></iframe>
+      <p class="sm:hidden text-[10px] text-slate-500 text-center py-2 border-t border-slate-100">Jika PDF tidak tampil penuh di HP, tekan <b>Unduh</b> untuk membukanya.</p>
     </div>
   </div>
 
@@ -2332,6 +2623,8 @@
       } else if (tabId === 'payslip') {
         updateSavedHolidaysDisplay();
         renderUserPayslipsTable();
+      } else if (tabId === 'adminContracts' || tabId === 'documents') {
+        loadContracts();
       } else if (tabId === 'adminSettings') {
         setTimeout(() => renderLocationMap('office'), 50);
         renderHolidayList();
@@ -2423,6 +2716,8 @@
         cachedData.holidays = res.holidays || [];
         cachedData.todayAtt = res.userTodayAtt || null;
         cachedData.announcements = res.announcements || [];
+        cachedData.contractAlerts = res.contractAlerts || [];
+        cachedData.isContractEvaluator = !!res.isContractEvaluator;
 
         if (cachedData.payslips && cachedData.payslips.length > 0) {
           cachedData.payslips.forEach(p => {
@@ -5222,6 +5517,7 @@
 
     function buildNotifications() {
       const items = [];
+      try { items.push(...contractNotificationItems()); } catch (e) { console.warn(e); }
       const seen = getNotifSeen();
       const canApprove = hasPerm('APPROVE');
       if (canApprove) {
@@ -5294,6 +5590,7 @@
       { label: 'Persetujuan', icon: 'fa-clipboard-check', run: "switchTab('adminApprovals')", perm: 'APPROVE', keys: 'acc approve' },
       { label: 'Laporan Presensi (PDF)', icon: 'fa-file-pdf', run: 'openAttendanceReportModal()', perm: 'REPORT', keys: 'report alpha rekap' },
       { label: 'Kelola Karyawan', icon: 'fa-users', run: "switchTab('adminEmployees')", admin: true, keys: 'karyawan gaji' },
+      { label: 'Kontrak Karyawan (buat, evaluasi, perpanjang)', icon: 'fa-file-contract', run: "switchTab('adminContracts')", admin: true, keys: 'kontrak pkwt perpanjang evaluasi tanda tangan' },
       { label: 'Dinas Luar Kota', icon: 'fa-briefcase', run: "switchTab('adminDuties')", admin: true, keys: 'tugas dinas' },
       { label: 'Pengaturan Kantor & Kalender Libur', icon: 'fa-gears', run: "switchTab('adminSettings')", admin: true, keys: 'gps radius jam kerja libur email backup log' }
     ];
@@ -5723,6 +6020,7 @@
       try { renderAttendanceChart(); } catch (e) { console.warn(e); }
       try { renderMyCalendar(); } catch (e) { console.warn(e); }
       try { renderAnnouncements(); } catch (e) { console.warn(e); }
+      try { renderContractAlerts(); } catch (e) { console.warn(e); }
       try { renderNotifications(); } catch (e) { console.warn(e); }
       try { updateQuickAbsenButton(); } catch (e) { console.warn(e); }
       try { showPendingAnnouncements(); } catch (e) { console.warn(e); }
@@ -5774,6 +6072,500 @@
           eventDot +
         '</div>';
       }
+    }
+  </script>
+  <style>
+    .sig-pad { touch-action: none; cursor: crosshair; }
+    .contract-doc .kd-center { text-align: center; font-weight: 800; }
+    .contract-doc .kd-ayat { font-weight: 800; margin-top: .5rem; }
+    .contract-doc .kd-para { padding-left: 1.5rem; text-align: justify; }
+    .contract-doc .kd-plain { text-align: justify; }
+    .contract-doc .kd-li { display: flex; gap: .4rem; padding-left: 2.5rem; text-align: justify; }
+    .contract-doc .kd-field { display: grid; grid-template-columns: 1.3rem minmax(7rem, 11rem) .6rem 1fr; gap: .2rem; }
+    .contract-doc .kd-field.sub { grid-template-columns: 1.5rem minmax(5rem, 7rem) .6rem 1fr; }
+    .contract-doc .kd-gap { height: .6rem; }
+  </style>
+  <script>
+    /* ================================================================
+       KONTRAK KERJA DIGITAL
+       ================================================================ */
+    let contractData = { contracts: [], evaluations: [], aspects: {}, recommendations: {}, scoreLabels: {} };
+    let contractConfig = {};
+    let empSigPad = null, dirSigPad = null;
+    let signingContractId = null, evalContractId = null;
+    let pdfViewerUrl = null;
+
+    // ---------- Tanda tangan (canvas) ----------
+    function createSignaturePad(canvas) {
+      const ctx = canvas.getContext('2d');
+      let drawing = false, dirty = false, last = null;
+      function resize() {
+        const r = canvas.getBoundingClientRect();
+        if (!r.width) return;
+        const ratio = Math.max(window.devicePixelRatio || 1, 1);
+        canvas.width = Math.round(r.width * ratio); canvas.height = Math.round(r.height * ratio);
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0f172a';
+        dirty = false;
+      }
+      function pos(e) { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+      canvas.addEventListener('pointerdown', e => { e.preventDefault(); canvas.setPointerCapture(e.pointerId); drawing = true; last = pos(e);
+        ctx.beginPath(); ctx.arc(last.x, last.y, 1.1, 0, Math.PI * 2); ctx.fillStyle = '#0f172a'; ctx.fill(); dirty = true; });
+      canvas.addEventListener('pointermove', e => { if (!drawing) return; e.preventDefault(); const p = pos(e);
+        ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last = p; dirty = true; });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => canvas.addEventListener(ev, () => { drawing = false; }));
+      return {
+        resize, isEmpty: () => !dirty,
+        clear: () => { ctx.clearRect(0, 0, canvas.width, canvas.height); dirty = false; },
+        // hasil dipotong ke area coretan agar rapi di PDF
+        toDataURL: () => {
+          const w = canvas.width, h = canvas.height, data = ctx.getImageData(0, 0, w, h).data;
+          let minX = w, minY = h, maxX = -1, maxY = -1;
+          for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] > 10) {
+            if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y;
+          }
+          if (maxX < 0) return '';
+          const pad = 12; minX = Math.max(0, minX - pad); minY = Math.max(0, minY - pad);
+          maxX = Math.min(w - 1, maxX + pad); maxY = Math.min(h - 1, maxY + pad);
+          const out = document.createElement('canvas'); out.width = Math.max(60, maxX - minX + 1); out.height = Math.max(40, maxY - minY + 1);
+          out.getContext('2d').drawImage(canvas, minX, minY, maxX - minX + 1, maxY - minY + 1, 0, 0, maxX - minX + 1, maxY - minY + 1);
+          return out.toDataURL('image/png');
+        }
+      };
+    }
+
+    // ---------- Teks kontrak (format template) -> HTML ----------
+    function contractInline(t) { return esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); }
+    function contractBodyHtml(text) {
+      return String(text || '').split(/\r?\n/).map(raw => {
+        const t = raw.trim();
+        if (!t) return "<div class='kd-gap'></div>";
+        if (/^\[\[HALAMAN BARU\]\]$/i.test(t)) return "<hr class='my-3 border-dashed'>";
+        if (t.startsWith('= ')) return "<p class='kd-center'>" + contractInline(t.slice(2).replace(/\*\*/g, '')) + "</p>";
+        if (t.startsWith('## ')) return "<p class='kd-ayat'>" + contractInline(t.slice(3).replace(/\*\*/g, '')) + "</p>";
+        let m = t.match(/^(--?)\s+(.*?)\s*\|\s*(.*)$/);
+        if (m) {
+          let label = m[2], num = '';
+          const mm = label.match(/^(\d+\.)\s+(.*)$/); if (mm) { num = mm[1]; label = mm[2]; }
+          return "<div class='kd-field" + (m[1] === '--' ? ' sub' : '') + "'><span>" + esc(num) + "</span><span>" + contractInline(label) + "</span><span>:</span><span>" + contractInline(m[3]) + "</span></div>";
+        }
+        if (t.startsWith('> ')) return "<p class='kd-para'>" + contractInline(t.slice(2)) + "</p>";
+        m = t.match(/^(\d+|[a-zA-Z])\.\s+(.*)$/);
+        if (m) return "<div class='kd-li'><span class='shrink-0 w-5'>" + esc(m[1]) + ".</span><span>" + contractInline(m[2]) + "</span></div>";
+        return "<p class='kd-plain'>" + contractInline(t) + "</p>";
+      }).join('');
+    }
+
+    // ---------- Data ----------
+    async function loadContracts() {
+      const res = await apiCall('getContracts', {});
+      if (!res || !res.success) { if (res && res.message) showToast(res.message, true); return; }
+      contractData = res;
+      if (res.config) contractConfig = res.config;
+      renderMyContracts();
+      renderContractsTable();
+    }
+
+    function contractStatusBadge(c) {
+      const map = {
+        MENUNGGU_TTD: ['bg-amber-100 text-amber-700', 'Menunggu TTD karyawan'],
+        AKTIF: ['bg-emerald-100 text-emerald-700', 'Aktif'],
+        SELESAI: ['bg-slate-100 text-slate-600', 'Selesai'],
+        BATAL: ['bg-red-50 text-red-500', 'Batal']
+      };
+      const [cls, label] = map[c.STATUS] || ['bg-slate-100 text-slate-600', c.STATUS];
+      return "<span class='px-2 py-1 rounded-lg text-[10px] font-bold " + cls + "'>" + label + "</span>";
+    }
+    function contractPeriod(c) {
+      return fmtIsoDate(c.START_DATE) + ' – ' + (c.CONTRACT_TYPE === 'PKWTT' ? 'tetap' : fmtIsoDate(c.END_DATE));
+    }
+    function fmtIsoDate(d) { if (!d) return '-'; const p = String(d).substring(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : d; }
+    function daysLeftHtml(c) {
+      if (c.DAYS_LEFT === null || c.DAYS_LEFT === undefined || c.STATUS === 'BATAL' || c.STATUS === 'MENUNGGU_TTD') return '';
+      if (c.DAYS_LEFT < 0) return "<span class='block text-[10px] font-bold text-red-600'>habis " + Math.abs(c.DAYS_LEFT) + " hari lalu</span>";
+      const cls = c.DAYS_LEFT <= 30 ? 'text-red-600' : (c.DAYS_LEFT <= 60 ? 'text-amber-600' : 'text-slate-400');
+      return "<span class='block text-[10px] font-bold " + cls + "'>sisa " + c.DAYS_LEFT + " hari</span>";
+    }
+
+    // ---------- Karyawan: Kontrak Saya ----------
+    function renderMyContracts() {
+      const box = document.getElementById('myContractList');
+      if (!box) return;
+      const mine = (contractData.contracts || []).filter(c => sameEmp(c.EMP_ID, myEmpId()) && c.STATUS !== 'BATAL');
+      if (!mine.length) { box.innerHTML = "<p class='text-xs text-slate-400 py-3 text-center'>Belum ada kontrak digital. Kontrak baru dari HR akan muncul di sini.</p>"; return; }
+      box.innerHTML = mine.map(c => {
+        const sign = c.STATUS === 'MENUNGGU_TTD';
+        return "<div class='flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-2xl border " + (sign ? 'border-amber-300 bg-amber-50' : 'border-slate-100 bg-slate-50') + "'>" +
+          "<div class='min-w-0'><p class='text-xs font-extrabold text-slate-800'>Kontrak ke-" + c.SEQ + " · " + esc(c.CONTRACT_TYPE) + " " + contractStatusBadge(c) + "</p>" +
+          "<p class='text-[11px] text-slate-500'>" + contractPeriod(c) + (c.POSITION ? ' · ' + esc(c.POSITION) : '') + "</p>" + daysLeftHtml(c) + "</div>" +
+          "<div class='flex gap-2 shrink-0'>" +
+          (sign ? "<button onclick=\"openSignContract('" + esc(c.CONTRACT_ID) + "')\" class='px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[11px] font-bold'><i class='fa-solid fa-signature'></i> Baca & Tanda Tangani</button>" : '') +
+          (!c.IS_LEGACY ? "<button onclick=\"viewContractPdf('" + esc(c.CONTRACT_ID) + "')\" class='px-3 py-2 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl text-[11px] font-bold text-slate-700'><i class='fa-solid fa-file-pdf text-red-500'></i> PDF</button>" : "<span class='text-[10px] text-slate-400'>Kontrak kertas</span>") +
+          "</div></div>";
+      }).join('');
+    }
+
+    function openSignContract(id) {
+      const c = (contractData.contracts || []).find(x => x.CONTRACT_ID === id);
+      if (!c) { loadContracts().then(() => { if ((contractData.contracts || []).some(x => x.CONTRACT_ID === id)) openSignContract(id); }); return; }
+      signingContractId = id;
+      document.getElementById('signContractBody').innerHTML = contractBodyHtml(c.FILLED_BODY) +
+        "<div class='grid grid-cols-2 gap-4 mt-6 text-center text-xs font-bold'><div>PIHAK PERTAMA<div class='h-12'></div>(" + esc(contractData.dirName || contractConfig.DIR_NAME || 'Direktur') + ")</div><div>PIHAK KEDUA<div class='h-12 text-emerald-600 font-normal pt-4'>← tanda tangan Anda</div>(" + esc(c.FULL_NAME) + ")</div></div>";
+      document.getElementById('signAgree').checked = false;
+      document.getElementById('modalSignContract').classList.remove('hidden');
+      const cv = document.getElementById('empSigPad');
+      if (!empSigPad) empSigPad = createSignaturePad(cv);
+      setTimeout(() => empSigPad.resize(), 30);
+    }
+    function closeSignContract() { document.getElementById('modalSignContract').classList.add('hidden'); signingContractId = null; }
+
+    async function submitSignContract() {
+      if (!document.getElementById('signAgree').checked) { showToast('Centang pernyataan persetujuan terlebih dahulu.', true); return; }
+      if (!empSigPad || empSigPad.isEmpty()) { showToast('Silakan bubuhkan tanda tangan Anda di kotak yang tersedia.', true); return; }
+      const sig = empSigPad.toDataURL();
+      if (!sig) { showToast('Tanda tangan belum terbaca, silakan ulangi.', true); return; }
+      if (!confirm('Tanda tangani kontrak ini sekarang? Setelah ditandatangani, isi kontrak tidak dapat diubah.')) return;
+      const btn = document.getElementById('btnSignContract');
+      btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Menyimpan...';
+      const res = await apiCall('signContract', { contractId: signingContractId, agree: true, signature: sig });
+      btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-signature"></i> Tanda Tangani Kontrak';
+      if (res && res.success) { showToast(res.message); closeSignContract(); loadContracts(); loadDashboardData(); }
+      else showToast((res && res.message) || 'Gagal menyimpan tanda tangan.', true);
+    }
+
+    // ---------- PDF ----------
+    async function viewContractPdf(id, kind) {
+      showToast('Menyiapkan PDF...');
+      const res = await apiCall('getContractPdf', { contractId: id, kind: kind || 'contract' });
+      if (!res || !res.success) { showToast((res && res.message) || 'Gagal membuat PDF.', true); return; }
+      openPdfBase64(res.pdfBase64, res.fileName);
+    }
+    function openPdfBase64(b64, name) {
+      const bin = atob(b64), arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      if (pdfViewerUrl) URL.revokeObjectURL(pdfViewerUrl);
+      pdfViewerUrl = URL.createObjectURL(new Blob([arr], { type: 'application/pdf' }));
+      document.getElementById('pdfViewerTitle').innerText = name || 'Dokumen';
+      document.getElementById('pdfViewerFrame').src = pdfViewerUrl;
+      const dl = document.getElementById('pdfViewerDownload');
+      dl.href = pdfViewerUrl; dl.download = name || 'dokumen.pdf';
+      document.getElementById('modalPdfViewer').classList.remove('hidden');
+    }
+    function closePdfViewer() {
+      document.getElementById('modalPdfViewer').classList.add('hidden');
+      document.getElementById('pdfViewerFrame').src = 'about:blank';
+    }
+
+    // ---------- Admin / penilai: tabel kontrak ----------
+    function renderContractsTable() {
+      const tbody = document.getElementById('tblContracts');
+      if (!tbody || !currentUser) return;
+      const isAdmin = currentUser.ROLE === 'ADMIN';
+      document.getElementById('contractAdminButtons').classList.toggle('hidden', !isAdmin);
+      document.getElementById('contractViewTitle').innerText = isAdmin ? 'Kontrak Karyawan' : 'Evaluasi Kontrak Karyawan';
+      document.getElementById('contractViewSub').innerText = isAdmin ? 'Kontrak digital, pengingat H-30, evaluasi & perpanjangan'
+        : 'Isi evaluasi untuk karyawan divisi Anda menjelang kontrak berakhir';
+      let list = isAdmin ? (contractData.contracts || []) : (contractData.evaluations || []);
+      const q = (document.getElementById('kFilterName').value || '').trim().toLowerCase();
+      const st = document.getElementById('kFilterStatus').value;
+      list = list.filter(c => (!q || String(c.FULL_NAME).toLowerCase().includes(q) || String(c.EMP_ID).toLowerCase().includes(q)) &&
+        (!st || (st === 'SOON' ? (c.STATUS === 'AKTIF' || c.STATUS === 'SELESAI') && c.DAYS_LEFT !== null && c.DAYS_LEFT <= 30 && !c.RENEWED_BY : c.STATUS === st)));
+      if (!list.length) { tbody.innerHTML = "<tr><td colspan='6'>" + emptyStateHtml('fa-file-contract', 'Belum ada data kontrak', isAdmin ? 'Klik "Buat Kontrak" atau "Input Kontrak Berjalan".' : 'Belum ada kontrak yang perlu dievaluasi.') + "</td></tr>"; return; }
+      tbody.innerHTML = list.map(c => {
+        const id = esc(c.CONTRACT_ID);
+        const btn = (cls, icon, label, js) => "<button onclick=\"" + js + "\" class='px-2.5 py-1.5 rounded-lg text-[10px] font-bold " + cls + "'><i class='fa-solid " + icon + "'></i> " + label + "</button>";
+        const acts = [];
+        if (isAdmin && !c.IS_LEGACY && c.STATUS !== 'BATAL') acts.push(btn('bg-slate-100 hover:bg-slate-200 text-slate-700', 'fa-file-pdf', 'PDF', "viewContractPdf('" + id + "')"));
+        if (isAdmin && c.DRIVE_URL) acts.push("<a href='" + esc(c.DRIVE_URL) + "' target='_blank' rel='noopener' class='px-2.5 py-1.5 rounded-lg text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700'><i class='fa-brands fa-google-drive'></i> Drive</a>");
+        if (isAdmin && c.DRIVE_ERROR) acts.push(btn('bg-red-50 hover:bg-red-100 text-red-600', 'fa-rotate', 'Kirim ulang Drive', "retryContractDrive('" + id + "')"));
+        if ((c.STATUS === 'AKTIF' || c.STATUS === 'SELESAI') && c.CAN_EVALUATE) acts.push(btn(c.HAS_EVAL ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700' : 'bg-amber-100 hover:bg-amber-200 text-amber-800', 'fa-clipboard-list', c.HAS_EVAL ? 'Lihat Evaluasi' : 'Evaluasi', "openContractEval('" + id + "')"));
+        if (isAdmin && (c.STATUS === 'AKTIF' || c.STATUS === 'SELESAI') && !c.RENEWED_BY && c.CONTRACT_TYPE === 'PKWT' && c.EVAL_RECOMMENDATION !== 'TIDAK_DIPERPANJANG')
+          acts.push(btn('bg-emerald-600 hover:bg-emerald-700 text-white', 'fa-file-circle-plus', c.EVAL_RECOMMENDATION === 'ANGKAT_TETAP' ? 'Kontrak Tetap' : 'Perpanjang', "openContractForm(null, false, '" + id + "')"));
+        if (isAdmin && (c.STATUS === 'MENUNGGU_TTD' || c.IS_LEGACY) && c.STATUS !== 'BATAL') acts.push(btn('bg-slate-100 hover:bg-slate-200 text-slate-700', 'fa-pen', 'Ubah', "openContractForm('" + id + "')"));
+        if (isAdmin && (c.STATUS === 'MENUNGGU_TTD' || c.IS_LEGACY || c.STATUS === 'BATAL')) acts.push(btn('bg-red-50 hover:bg-red-100 text-red-600', 'fa-trash', c.STATUS === 'MENUNGGU_TTD' ? 'Batalkan' : 'Hapus', "cancelContract('" + id + "')"));
+        const rec = c.EVAL_RECOMMENDATION ? (contractData.recommendations || {})[c.EVAL_RECOMMENDATION] || c.EVAL_RECOMMENDATION : '';
+        return "<tr class='hover:bg-slate-50/60 align-top'>" +
+          "<td class='py-3 px-3'><p class='font-bold text-slate-800'>" + esc(c.FULL_NAME) + "</p><p class='text-[10px] text-slate-400'>" + esc(c.EMP_ID) + (c.POSITION ? ' · ' + esc(c.POSITION) : '') + "</p></td>" +
+          "<td class='py-3 px-3'><p class='font-semibold'>Ke-" + c.SEQ + " · " + esc(c.CONTRACT_TYPE) + "</p><p class='text-[10px] text-slate-400'>" + (c.IS_LEGACY ? 'Kontrak kertas (input tanggal)' : esc(c.CONTRACT_NO || '')) + "</p></td>" +
+          "<td class='py-3 px-3 whitespace-nowrap'>" + contractPeriod(c) + daysLeftHtml(c) + "</td>" +
+          "<td class='py-3 px-3'>" + contractStatusBadge(c) + (c.EMP_SIGNED_AT ? "<p class='text-[10px] text-slate-400 mt-1'>TTD " + esc(String(c.EMP_SIGNED_AT).substring(0, 16)) + "</p>" : '') +
+            (isAdmin && c.DRIVE_ERROR ? "<p class='text-[10px] text-red-600 mt-1'><i class='fa-solid fa-triangle-exclamation'></i> " + esc(c.DRIVE_ERROR) + "</p>" : '') + "</td>" +
+          "<td class='py-3 px-3'>" + (c.HAS_EVAL ? "<p class='font-bold text-indigo-700'>" + esc(rec) + "</p><p class='text-[10px] text-slate-400'>oleh " + esc(c.EVAL_BY) + "</p>" : "<span class='text-[10px] text-slate-400'>Belum</span>") +
+            (c.RENEWED_BY ? "<p class='text-[10px] text-emerald-600 font-bold'>Sudah dibuat kontrak baru</p>" : '') + "</td>" +
+          "<td class='py-3 px-3'><div class='flex flex-wrap gap-1 justify-end'>" + acts.join('') + "</div></td></tr>";
+      }).join('');
+    }
+
+    async function cancelContract(id) {
+      const c = (contractData.contracts || []).find(x => x.CONTRACT_ID === id);
+      if (!c) return;
+      const msg = c.STATUS === 'MENUNGGU_TTD' ? 'Batalkan kontrak ' + c.FULL_NAME + ' yang belum ditandatangani?' : 'Hapus data kontrak ' + c.FULL_NAME + '?';
+      if (!confirm(msg)) return;
+      const res = await apiCall('cancelContract', { contractId: id });
+      showToast(res.message, !res.success);
+      if (res.success) { loadContracts(); loadDashboardData(); }
+    }
+
+    async function retryContractDrive(id) {
+      showToast('Mengirim ke Google Drive...');
+      const res = await apiCall('retryContractDrive', { contractId: id });
+      showToast(res.message, !res.success);
+      loadContracts();
+    }
+
+    // ---------- Form kontrak ----------
+    function contractEmpOptions(selected) {
+      const users = (cachedData.users || []).filter(u => isActiveUser(u) || sameEmp(u.EMP_ID, selected))
+        .sort((a, b) => String(a.FULL_NAME).localeCompare(String(b.FULL_NAME)));
+      return "<option value=''>- Pilih karyawan -</option>" + users.map(u => "<option value='" + esc(u.EMP_ID) + "'" + (sameEmp(u.EMP_ID, selected) ? ' selected' : '') + ">" + esc(u.FULL_NAME) + " (" + esc(u.EMP_ID) + ")</option>").join('');
+    }
+    function lastContractOf(empId, exceptId) {
+      return (contractData.contracts || []).filter(c => sameEmp(c.EMP_ID, empId) && c.STATUS !== 'BATAL' && c.CONTRACT_ID !== exceptId)
+        .sort((a, b) => String(b.START_DATE).localeCompare(String(a.START_DATE)))[0] || null;
+    }
+    function addDaysIso(iso, n) { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return d.toISOString().substring(0, 10); }
+    function addYearIso(iso) { const d = new Date(iso + 'T00:00:00'); d.setFullYear(d.getFullYear() + 1); return d.toISOString().substring(0, 10); }
+    function setK(id, v) { const el = document.getElementById(id); if (el) el.value = v === null || v === undefined ? '' : v; }
+
+    async function openContractForm(editId, legacy, renewFromId) {
+      if (!contractConfig.TEMPLATE) await loadContracts();
+      const f = document.getElementById('formContract'); f.reset();
+      const edit = editId ? (contractData.contracts || []).find(c => c.CONTRACT_ID === editId) : null;
+      const from = renewFromId ? (contractData.contracts || []).find(c => c.CONTRACT_ID === renewFromId) : null;
+      const isLegacy = edit ? !!edit.IS_LEGACY : !!legacy;
+      setK('kId', edit ? edit.CONTRACT_ID : ''); setK('kLegacy', isLegacy ? '1' : ''); setK('kRenewFrom', from ? from.CONTRACT_ID : '');
+      document.getElementById('kFormTitle').innerText = edit ? 'Ubah Kontrak' : (isLegacy ? 'Input Kontrak Berjalan (Kertas)' : (from ? 'Perpanjangan / Kontrak Baru' : 'Buat Kontrak Kerja'));
+      document.getElementById('kLegacyNote').classList.toggle('hidden', !isLegacy);
+      document.querySelectorAll('#formContract .k-full').forEach(el => el.classList.toggle('hidden', isLegacy));
+      document.getElementById('btnSubmitContract').innerText = isLegacy ? 'Simpan' : (edit ? 'Simpan Perubahan' : 'Terbitkan & Kirim ke Karyawan');
+      document.getElementById('kFormWarning').classList.add('hidden');
+      const empSel = document.getElementById('kEmp');
+      empSel.innerHTML = contractEmpOptions(edit ? edit.EMP_ID : (from ? from.EMP_ID : ''));
+      empSel.disabled = !!edit;
+      setK('kDocDate', todayIso()); setK('kPlace', 'Sleman');
+      if (edit) {
+        setK('kSeq', edit.SEQ); setK('kType', edit.CONTRACT_TYPE); setK('kStart', edit.START_DATE); setK('kEnd', edit.END_DATE);
+        setK('kPosition', edit.POSITION); setK('kSalary', edit.SALARY || ''); setK('kAddress', edit.ADDRESS); setK('kBirth', edit.BIRTH_PLACE_DATE);
+        setK('kGender', edit.GENDER); setK('kKtp', edit.KTP); setK('kPhone', edit.PHONE); setK('kNo', edit.CONTRACT_NO);
+        setK('kPlace', edit.SIGN_PLACE || 'Sleman'); setK('kDocDate', edit.DOC_DATE || todayIso()); setK('kBody', edit.BODY || contractConfig.TEMPLATE);
+      } else {
+        setK('kBody', contractConfig.TEMPLATE || '');
+        if (from) {
+          onContractEmpChange();
+          if (from.EVAL_RECOMMENDATION === 'ANGKAT_TETAP') setK('kType', 'PKWTT');
+        }
+      }
+      onContractTypeChange();
+      document.getElementById('modalContractForm').classList.remove('hidden');
+    }
+    function closeContractForm() { document.getElementById('modalContractForm').classList.add('hidden'); }
+
+    // Isi otomatis dari data karyawan & kontrak sebelumnya
+    function onContractEmpChange() {
+      const empId = document.getElementById('kEmp').value;
+      if (!empId) return;
+      const u = (cachedData.users || []).find(x => sameEmp(x.EMP_ID, empId)) || {};
+      const last = lastContractOf(empId, document.getElementById('kId').value);
+      setK('kPosition', u.POSITION || (last && last.POSITION) || '');
+      setK('kSalary', parseInt(u.BASIC_SALARY || 0, 10) || '');
+      setK('kSeq', last ? last.SEQ + 1 : 1);
+      if (last) {
+        ['ADDRESS:kAddress', 'BIRTH_PLACE_DATE:kBirth', 'GENDER:kGender', 'KTP:kKtp', 'PHONE:kPhone'].forEach(p => {
+          const [k, id] = p.split(':'); if (last[k]) setK(id, last[k]);
+        });
+        if (last.BODY && !last.IS_LEGACY) setK('kBody', last.BODY); // pakai isi kontrak sebelumnya (mis. Pasal 6 khusus)
+        if (last.END_DATE) { setK('kStart', addDaysIso(last.END_DATE, 1)); onContractStartChange(); }
+      }
+    }
+    function onContractStartChange() {
+      const s = document.getElementById('kStart').value;
+      if (s && !document.getElementById('kEnd').value) setK('kEnd', addDaysIso(addYearIso(s), -1));
+    }
+    function onContractTypeChange() {
+      const tetap = document.getElementById('kType').value === 'PKWTT';
+      document.getElementById('kEndWrap').classList.toggle('hidden', tetap);
+    }
+
+    function contractFormPayload() {
+      return {
+        contractId: document.getElementById('kId').value, isLegacy: document.getElementById('kLegacy').value === '1',
+        renewFrom: document.getElementById('kRenewFrom').value, empId: document.getElementById('kEmp').value,
+        seq: document.getElementById('kSeq').value, contractType: document.getElementById('kType').value,
+        startDate: document.getElementById('kStart').value, endDate: document.getElementById('kEnd').value,
+        position: document.getElementById('kPosition').value, salary: document.getElementById('kSalary').value,
+        address: document.getElementById('kAddress').value, birthPlaceDate: document.getElementById('kBirth').value,
+        gender: document.getElementById('kGender').value, ktp: document.getElementById('kKtp').value, phone: document.getElementById('kPhone').value,
+        contractNo: document.getElementById('kNo').value, signPlace: document.getElementById('kPlace').value,
+        docDate: document.getElementById('kDocDate').value, body: document.getElementById('kBody').value
+      };
+    }
+
+    async function previewContractForm() {
+      const btn = document.getElementById('btnPreviewContract');
+      btn.disabled = true;
+      const res = await apiCall('previewContract', contractFormPayload());
+      btn.disabled = false;
+      if (res && res.success) openPdfBase64(res.pdfBase64, res.fileName);
+      else showToast((res && res.message) || 'Gagal membuat pratinjau.', true);
+    }
+
+    async function submitContractForm() {
+      const p = contractFormPayload();
+      if (!p.isLegacy && !p.contractId && !confirm('Terbitkan kontrak ini? Karyawan akan diminta menandatangani di HRIS.')) return;
+      const btn = document.getElementById('btnSubmitContract');
+      btn.disabled = true;
+      const res = await apiCall('saveContract', p);
+      btn.disabled = false;
+      if (!res || !res.success) { showToast((res && res.message) || 'Gagal menyimpan.', true); return; }
+      showToast(res.message);
+      if (res.warning) alert(res.warning);
+      closeContractForm();
+      await loadContracts();
+      loadDashboardData();
+    }
+
+    // ---------- Evaluasi ----------
+    function openContractEval(id) {
+      const c = (contractData.contracts || []).concat(contractData.evaluations || []).find(x => x.CONTRACT_ID === id);
+      if (!c) { loadContracts().then(() => { if ((contractData.contracts || []).concat(contractData.evaluations || []).some(x => x.CONTRACT_ID === id)) openContractEval(id); }); return; }
+      evalContractId = id;
+      const isAdmin = currentUser.ROLE === 'ADMIN';
+      const readOnly = c.HAS_EVAL && !isAdmin;
+      document.getElementById('evalHeader').innerHTML = "<p class='font-extrabold text-slate-800'>" + esc(c.FULL_NAME) + " <span class='font-normal text-slate-400'>(" + esc(c.EMP_ID) + ")</span></p>" +
+        "<p class='text-slate-500'>" + esc(c.POSITION || '-') + " · Kontrak ke-" + c.SEQ + " · " + contractPeriod(c) + "</p>" + daysLeftHtml(c) +
+        (c.HAS_EVAL ? "<p class='mt-1 text-indigo-700 font-bold'>Sudah dievaluasi oleh " + esc(c.EVAL_BY) + " (" + esc(String(c.EVAL_AT || '').substring(0, 16)) + ")" + (isAdmin ? ' — Admin dapat memperbarui.' : '') + "</p>" : '');
+      const scores = c.EVAL_SCORES || {};
+      document.getElementById('evalAspects').innerHTML = Object.entries(contractData.aspects || {}).map(([k, label]) =>
+        "<div><p class='text-xs font-bold text-slate-700 mb-1'>" + esc(label) + "</p><div class='grid grid-cols-5 gap-1'>" +
+        [1, 2, 3, 4, 5].map(v => "<label class='cursor-pointer'><input type='radio' name='ev_" + k + "' value='" + v + "' class='peer hidden'" + (scores[k] === v ? ' checked' : '') + (readOnly ? ' disabled' : '') + ">" +
+          "<span class='block text-center py-1.5 rounded-lg border border-slate-200 text-[11px] font-bold text-slate-600 peer-checked:bg-emerald-600 peer-checked:text-white peer-checked:border-emerald-600'>" + v +
+          "<span class='block text-[8px] font-semibold opacity-80'>" + esc((contractData.scoreLabels || {})[v] || '') + "</span></span></label>").join('') + "</div></div>").join('');
+      document.getElementById('evalRecs').innerHTML = Object.entries(contractData.recommendations || {}).map(([k, label]) =>
+        "<label class='cursor-pointer'><input type='radio' name='evRec' value='" + k + "' class='peer hidden'" + (c.EVAL_RECOMMENDATION === k ? ' checked' : '') + (readOnly ? ' disabled' : '') + ">" +
+        "<span class='block text-center px-2 py-2 rounded-xl border border-slate-200 text-[11px] font-bold text-slate-600 peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600'>" + esc(label) + "</span></label>").join('');
+      const notes = document.getElementById('evalNotes');
+      notes.value = c.EVAL_NOTES || ''; notes.disabled = readOnly;
+      document.getElementById('btnSaveEval').classList.toggle('hidden', readOnly);
+      document.getElementById('btnEvalPdf').classList.toggle('hidden', !c.HAS_EVAL);
+      document.getElementById('modalContractEval').classList.remove('hidden');
+    }
+    function closeContractEval() { document.getElementById('modalContractEval').classList.add('hidden'); evalContractId = null; }
+
+    async function submitContractEval() {
+      const scores = {};
+      for (const k of Object.keys(contractData.aspects || {})) {
+        const el = document.querySelector("input[name='ev_" + k + "']:checked");
+        if (!el) { showToast('Beri nilai untuk aspek: ' + contractData.aspects[k], true); return; }
+        scores[k] = parseInt(el.value, 10);
+      }
+      const rec = document.querySelector("input[name='evRec']:checked");
+      if (!rec) { showToast('Pilih rekomendasi.', true); return; }
+      const btn = document.getElementById('btnSaveEval');
+      btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Menyimpan...';
+      const res = await apiCall('saveContractEvaluation', { contractId: evalContractId, scores, recommendation: rec.value, notes: document.getElementById('evalNotes').value });
+      btn.disabled = false; btn.innerHTML = 'Simpan Evaluasi';
+      showToast(res.message, !res.success);
+      if (res.success) { closeContractEval(); loadContracts(); loadDashboardData(); }
+    }
+
+    // ---------- Pengaturan kontrak ----------
+    function toggleContractSettings() {
+      const card = document.getElementById('contractSettingsCard');
+      const opening = card.classList.contains('hidden');
+      card.classList.toggle('hidden');
+      if (opening) fillContractSettings();
+    }
+    function fillContractSettings() {
+      const c = contractConfig || {};
+      setK('kDriveUrl', c.DRIVE_URL); setK('kDriveSecret', c.DRIVE_SECRET); setK('kDirName', c.DIR_NAME); setK('kDirTitle', c.DIR_TITLE);
+      setK('kTemplate', c.TEMPLATE); setK('kLogoUrl', c.LOGO_URL);
+      document.getElementById('kDriveStatus').innerHTML = c.DRIVE_CONFIGURED ? "<span class='text-emerald-600'>Sudah diatur</span>" : "<span class='text-amber-600'>Belum terhubung</span>";
+      document.getElementById('kDirSigPreview').innerHTML = c.DIR_SIGNATURE ? "<img src='" + c.DIR_SIGNATURE + "' class='max-h-[120px] max-w-full object-contain'>" : 'Belum ada';
+      const depts = Array.from(new Set((cachedData.users || []).filter(isActiveUser).map(u => String(u.DEPARTMENT || '').trim()).filter(Boolean))).sort();
+      const map = c.EVALUATORS || {};
+      contractEvaluatorMap = Object.assign({}, map);
+      const people = (cachedData.users || []).filter(isActiveUser).sort((a, b) => String(a.FULL_NAME).localeCompare(String(b.FULL_NAME)));
+      document.getElementById('kEvaluatorRows').innerHTML = depts.length ? depts.map(d =>
+        "<div class='flex items-center gap-2 bg-slate-50 rounded-xl p-2'><span class='text-xs font-bold text-slate-700 w-28 truncate' title='" + esc(d) + "'>" + esc(d) + "</span>" +
+        "<select data-dept='" + esc(d) + "' class='k-eval-sel flex-1 min-w-0 px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px]'><option value=''>Admin HR</option>" +
+        people.map(u => "<option value='" + esc(u.EMP_ID) + "'" + (map[d.toLowerCase()] === u.EMP_ID ? ' selected' : '') + ">" + esc(u.FULL_NAME) + "</option>").join('') + "</select></div>").join('')
+        : "<p class='text-[11px] text-slate-400'>Belum ada data divisi/departemen karyawan.</p>";
+      const cv = document.getElementById('kDirSigPad');
+      if (!dirSigPad) dirSigPad = createSignaturePad(cv);
+      setTimeout(() => dirSigPad.resize(), 30);
+    }
+    let contractEvaluatorMap = {};
+    function generateDriveSecret() {
+      const a = new Uint8Array(24); crypto.getRandomValues(a);
+      setK('kDriveSecret', 'hris-' + Array.from(a, b => b.toString(16).padStart(2, '0')).join(''));
+      showToast('Kunci baru dibuat. Salin ke Apps Script, lalu klik Simpan.');
+    }
+    function copyDriveSecret() {
+      const v = document.getElementById('kDriveSecret').value;
+      if (!v) return;
+      (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(() => showToast('Kunci disalin.'), () => { document.getElementById('kDriveSecret').select(); document.execCommand('copy'); showToast('Kunci disalin.'); });
+    }
+    function resetContractTemplate() {
+      if (confirm('Kembalikan isi template ke template bawaan?')) setK('kTemplate', contractConfig.DEFAULT_TEMPLATE || '');
+    }
+    async function saveContractSettings() {
+      const evaluators = Object.assign({}, contractEvaluatorMap);
+      document.querySelectorAll('.k-eval-sel').forEach(s => { const k = String(s.dataset.dept).toLowerCase(); if (s.value) evaluators[k] = s.value; else delete evaluators[k]; });
+      const payload = {
+        driveUrl: document.getElementById('kDriveUrl').value.trim(), driveSecret: document.getElementById('kDriveSecret').value.trim(),
+        dirName: document.getElementById('kDirName').value, dirTitle: document.getElementById('kDirTitle').value,
+        template: document.getElementById('kTemplate').value, logoUrl: document.getElementById('kLogoUrl').value.trim(), evaluators
+      };
+      if (dirSigPad && !dirSigPad.isEmpty()) payload.dirSignature = dirSigPad.toDataURL();
+      const btn = document.getElementById('btnSaveContractSettings');
+      btn.disabled = true;
+      const res = await apiCall('saveContractSettings', payload);
+      btn.disabled = false;
+      showToast(res.message, !res.success);
+      if (res.success) { if (dirSigPad) dirSigPad.clear(); await loadContracts(); fillContractSettings(); }
+    }
+    async function testContractDrive() {
+      const st = document.getElementById('kDriveStatus');
+      st.innerHTML = "<i class='fa-solid fa-circle-notch fa-spin'></i> Menghubungi...";
+      const res = await apiCall('testContractDrive', {});
+      st.innerHTML = res.success ? "<span class='text-emerald-600'><i class='fa-solid fa-circle-check'></i> " + esc(res.message) + "</span>"
+        : "<span class='text-red-600'><i class='fa-solid fa-triangle-exclamation'></i> " + esc(res.message) + "</span>";
+    }
+
+    // ---------- Dashboard: pengingat kontrak ----------
+    function renderContractAlerts() {
+      const alerts = cachedData.contractAlerts || [];
+      const isAdmin = currentUser && currentUser.ROLE === 'ADMIN';
+      const isEvaluator = !!cachedData.isContractEvaluator;
+      const nav = document.getElementById('nav-adminContracts');
+      if (nav) {
+        nav.classList.toggle('hidden', !(isAdmin || isEvaluator));
+        document.getElementById('navContractsLabel').innerText = isAdmin ? 'Kontrak Karyawan' : 'Evaluasi Kontrak';
+        if (isEvaluator) document.getElementById('adminNavGroup').classList.remove('hidden');
+        const n = alerts.filter(a => a.TYPE !== 'SIGN').length;
+        const badge = document.getElementById('badgeContractCount');
+        badge.innerText = n; badge.classList.toggle('hidden', n === 0);
+      }
+      const box = document.getElementById('contractAlertBox');
+      if (!box) return;
+      if (!alerts.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+      const actionOf = a => a.TYPE === 'SIGN' ? "switchTab('documents'); openSignContract('" + esc(a.CONTRACT_ID) + "')"
+        : (a.TYPE === 'EVAL' ? "openContractEval('" + esc(a.CONTRACT_ID) + "')" : "switchTab('adminContracts')");
+      const labelOf = a => a.TYPE === 'SIGN' ? 'Tanda tangani' : (a.TYPE === 'EVAL' ? 'Isi evaluasi' : 'Buka');
+      box.innerHTML = "<p class='text-xs font-extrabold text-indigo-900'><i class='fa-solid fa-file-contract'></i> Kontrak Kerja</p>" + alerts.map(a =>
+        "<div class='flex items-center justify-between gap-2 bg-white rounded-xl px-3 py-2 border border-indigo-100'>" +
+        "<p class='text-[11px] font-semibold text-slate-700'>" + esc(a.TEXT) + "</p>" +
+        "<button onclick=\"" + actionOf(a) + "\" class='px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[10px] font-bold shrink-0'>" + labelOf(a) + "</button></div>").join('');
+      box.classList.remove('hidden');
+    }
+    function contractNotificationItems() {
+      return (cachedData.contractAlerts || []).map(a => ({
+        icon: a.TYPE === 'SIGN' ? 'fa-signature' : 'fa-file-contract', color: 'text-indigo-600 bg-indigo-50', unread: true,
+        title: a.TYPE === 'SIGN' ? 'Kontrak menunggu tanda tangan Anda' : (a.TYPE === 'EVAL' ? 'Evaluasi kontrak diperlukan' : 'Tindak lanjut kontrak'),
+        sub: a.TEXT,
+        action: a.TYPE === 'SIGN' ? "switchTab('documents'); openSignContract('" + esc(a.CONTRACT_ID) + "')"
+          : (a.TYPE === 'EVAL' ? "openContractEval('" + esc(a.CONTRACT_ID) + "')" : "switchTab('adminContracts')")
+      }));
     }
   </script>
 </body>

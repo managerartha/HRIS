@@ -627,7 +627,7 @@ function public_settings(): array
 /* Backup (dipakai api/backup.php dan api/cron_backup.php)              */
 /* ------------------------------------------------------------------ */
 
-const BACKUP_TABLES = ['users', 'settings', 'attendance', 'requests', 'payslips', 'agendas', 'duties', 'holidays', 'announcements', 'announcement_reads', 'audit_log'];
+const BACKUP_TABLES = ['users', 'settings', 'attendance', 'requests', 'payslips', 'agendas', 'duties', 'holidays', 'announcements', 'announcement_reads', 'audit_log', 'contracts', 'contract_config'];
 
 /** Buat file ZIP berisi: CSV per tabel (bisa dibuka Excel), hris.sql (restore via phpMyAdmin), dan opsional folder uploads. */
 function build_backup_zip(string $zipPath, bool $includeFiles): void
@@ -693,7 +693,7 @@ function build_backup_zip(string $zipPath, bool $includeFiles): void
 /* Pembaruan struktur database otomatis (tanpa perlu buka phpMyAdmin)  */
 /* ------------------------------------------------------------------ */
 
-const SCHEMA_VERSION = 9;
+const SCHEMA_VERSION = 10;
 
 function column_exists(string $table, string $col): bool
 {
@@ -790,6 +790,74 @@ function ensure_schema(): void
               net_salary = net_salary + late_deduction - FLOOR(late_count / 3) * ?,
               late_deduction = FLOOR(late_count / 3) * ?
            WHERE status <> 'TERBIT MANUAL'", [LATE_PENALTY, LATE_PENALTY, LATE_PENALTY]);
+    }
+
+    // v10: kontrak kerja digital (tanda tangan di HRIS, PDF disimpan di Google Drive), evaluasi & pengingat
+    db()->exec("CREATE TABLE IF NOT EXISTS contracts (
+        contract_id VARCHAR(20) NOT NULL PRIMARY KEY,
+        emp_id VARCHAR(20) NOT NULL,
+        full_name VARCHAR(150) NOT NULL DEFAULT '',
+        contract_no VARCHAR(100) NOT NULL DEFAULT '',
+        seq INT NOT NULL DEFAULT 1,
+        contract_type VARCHAR(10) NOT NULL DEFAULT 'PKWT',
+        start_date DATE NULL,
+        end_date DATE NULL,
+        position VARCHAR(150) NOT NULL DEFAULT '',
+        salary BIGINT NOT NULL DEFAULT 0,
+        address VARCHAR(300) NOT NULL DEFAULT '',
+        birth_place_date VARCHAR(150) NOT NULL DEFAULT '',
+        gender VARCHAR(20) NOT NULL DEFAULT '',
+        ktp VARCHAR(30) NOT NULL DEFAULT '',
+        phone VARCHAR(30) NOT NULL DEFAULT '',
+        body MEDIUMTEXT,
+        sign_place VARCHAR(60) NOT NULL DEFAULT 'Sleman',
+        doc_date DATE NULL,
+        status VARCHAR(20) NOT NULL DEFAULT 'MENUNGGU_TTD',
+        is_legacy TINYINT(1) NOT NULL DEFAULT 0,
+        dir_name VARCHAR(150) NOT NULL DEFAULT '',
+        dir_title VARCHAR(100) NOT NULL DEFAULT '',
+        dir_signature MEDIUMTEXT,
+        emp_signature MEDIUMTEXT,
+        emp_signed_at DATETIME NULL,
+        emp_sign_ip VARCHAR(64) NOT NULL DEFAULT '',
+        emp_sign_ua VARCHAR(255) NOT NULL DEFAULT '',
+        doc_hash CHAR(64) NOT NULL DEFAULT '',
+        drive_file_id VARCHAR(120) NOT NULL DEFAULT '',
+        drive_url VARCHAR(300) NOT NULL DEFAULT '',
+        drive_error VARCHAR(300) NOT NULL DEFAULT '',
+        local_pdf VARCHAR(255) NOT NULL DEFAULT '',
+        reminder_sent_at DATETIME NULL,
+        eval_scores TEXT,
+        eval_attendance TEXT,
+        eval_recommendation VARCHAR(20) NOT NULL DEFAULT '',
+        eval_notes TEXT,
+        eval_by VARCHAR(150) NOT NULL DEFAULT '',
+        eval_by_id VARCHAR(20) NOT NULL DEFAULT '',
+        eval_at DATETIME NULL,
+        eval_drive_file_id VARCHAR(120) NOT NULL DEFAULT '',
+        eval_drive_url VARCHAR(300) NOT NULL DEFAULT '',
+        eval_local_pdf VARCHAR(255) NOT NULL DEFAULT '',
+        renewed_by VARCHAR(20) NOT NULL DEFAULT '',
+        created_by VARCHAR(150) NOT NULL DEFAULT '',
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        KEY idx_contract_emp (emp_id),
+        KEY idx_contract_end (end_date)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    db()->exec("CREATE TABLE IF NOT EXISTS contract_config (
+        cfg_key VARCHAR(60) NOT NULL PRIMARY KEY,
+        cfg_value MEDIUMTEXT
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    if ($ver < 10) {
+        // Penilai evaluasi kontrak divisi Marketing: Gunawan (bisa diubah di Pengaturan Kontrak)
+        $gun = q_one("SELECT emp_id FROM users WHERE full_name LIKE '%Gunawan%' AND is_active = 1 ORDER BY emp_id LIMIT 1");
+        $map = [];
+        if ($gun) {
+            foreach (q_all("SELECT DISTINCT department FROM users WHERE LOWER(department) LIKE '%marketing%'") as $d) {
+                $map[mb_strtolower(trim((string)$d['department']))] = $gun['emp_id'];
+            }
+        }
+        q("INSERT IGNORE INTO contract_config (cfg_key, cfg_value) VALUES ('EVALUATORS', ?)", [json_encode($map)]);
     }
 
     q("INSERT INTO settings (setting_key, setting_value, description) VALUES ('SCHEMA_VERSION', ?, 'Versi struktur database (otomatis)')

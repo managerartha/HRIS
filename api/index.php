@@ -18,6 +18,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib.php';
 require __DIR__ . '/features.php';
 require __DIR__ . '/features2.php';
+require __DIR__ . '/contracts.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -51,7 +52,8 @@ try {
         $adminOnly = ['addDutyAssignment', 'updateDutyAssignment', 'deleteDutyAssignment', 'saveEmployee',
             'saveManualPayslip', 'updateOfficeSettings', 'resolveMapsLink', 'addHoliday', 'deleteHoliday',
             'getEmailSettings', 'saveEmailSettings', 'testEmail', 'sendPayslipEmails',
-            'createAnnouncement', 'deleteAnnouncement', 'getAuditLog'];
+            'createAnnouncement', 'deleteAnnouncement', 'getAuditLog',
+            'saveContract', 'previewContract', 'cancelContract', 'retryContractDrive', 'saveContractSettings', 'testContractDrive'];
         if (in_array($action, $adminOnly, true) && $me['role'] !== 'ADMIN') {
             throw new ApiError('Akses ditolak: fitur ini khusus Admin.', 403);
         }
@@ -81,6 +83,16 @@ try {
             case 'deleteAnnouncement': $res = action_delete_announcement($me, $data); break;
             case 'markAnnouncementRead': $res = action_mark_announcement_read($me, $data); break;
             case 'getAuditLog': $res = action_get_audit_log($data); break;
+            case 'getContracts': $res = action_get_contracts($me); break;
+            case 'saveContract': $res = action_save_contract($me, $data); break;
+            case 'previewContract': $res = action_preview_contract($me, $data); break;
+            case 'getContractPdf': $res = action_get_contract_pdf($me, $data); break;
+            case 'signContract': $res = action_sign_contract($me, $data); break;
+            case 'cancelContract': $res = action_cancel_contract($me, $data); break;
+            case 'retryContractDrive': $res = action_retry_contract_drive($me, $data); break;
+            case 'saveContractEvaluation': $res = action_save_contract_evaluation($me, $data); break;
+            case 'saveContractSettings': $res = action_save_contract_settings($me, $data); break;
+            case 'testContractDrive': $res = action_test_contract_drive(); break;
             case 'remindAbsent':
                 if ($me['role'] !== 'ADMIN' && !has_perm($me, PERM_ATT_ALL)) throw new ApiError('Akses ditolak.', 403);
                 $res = action_remind_absent($me, $data);
@@ -267,6 +279,10 @@ function action_dashboard(array $me): array
             : (($seeAllAtt || $seeAllReq) ? array_map('out_user_basic', array_values($usersById)) : []),
         'agendas' => array_map('out_agenda', q_all('SELECT * FROM agendas ORDER BY created_at DESC, agenda_id DESC')),
         'duties' => array_map('out_duty', $duties),
+        'isContractEvaluator' => in_array($me['emp_id'], array_values(contract_evaluators()), true),
+        'contractAlerts' => (function () use ($me) {
+            try { return contract_alerts($me); } catch (Throwable $e) { error_log('[HRIS kontrak] ' . $e->getMessage()); return []; }
+        })(),
     ];
 }
 
