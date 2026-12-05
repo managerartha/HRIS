@@ -353,7 +353,7 @@ function ensure_payslips(?string $onlyEmpId): void
             if (date_covered_by($a['date'], $approvedLate)) $excused++; else $late++;
         }
 
-        $lateDed = ($late >= 3 ? $late - 2 : 0) * LATE_PENALTY;
+        $lateDed = late_deduction_for($late);
         $basic = (int)$u['basic_salary'];
         $allow = (int)$u['allowance'];
         $bonus = (!is_bonus_exempt($u) && $late === 0) ? ON_TIME_BONUS : 0;

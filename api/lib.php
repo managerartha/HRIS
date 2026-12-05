@@ -11,6 +11,12 @@ date_default_timezone_set('Asia/Jakarta');
 const MONTH_NAMES_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const LATE_PENALTY = 50000;
 const ON_TIME_BONUS = 50000;
+
+/** Potongan terlambat: Rp 50.000 per kelipatan 3x terlambat (3-5x = 50rb, 6-8x = 100rb, dst). */
+function late_deduction_for(int $late): int
+{
+    return intdiv(max(0, $late), 3) * LATE_PENALTY;
+}
 const ENCASHED_HOLIDAY_RATE = 50000;
 
 class ApiError extends Exception
@@ -687,7 +693,7 @@ function build_backup_zip(string $zipPath, bool $includeFiles): void
 /* Pembaruan struktur database otomatis (tanpa perlu buka phpMyAdmin)  */
 /* ------------------------------------------------------------------ */
 
-const SCHEMA_VERSION = 8;
+const SCHEMA_VERSION = 9;
 
 function column_exists(string $table, string $col): bool
 {
@@ -776,6 +782,14 @@ function ensure_schema(): void
         q("UPDATE attendance a JOIN requests r ON r.emp_id = a.emp_id AND r.start_date = a.date
               AND r.type = 'Koreksi Absen' AND r.correction_kind = 'IN' AND UPPER(r.status) IN ('APPROVED','DISETUJUI')
            SET a.status = 'TEPAT WAKTU' WHERE a.status = 'TERLAMBAT'");
+    }
+    // v9: potongan terlambat dihitung per kelipatan 3x (perbaiki slip otomatis yang sudah tersimpan)
+    if ($ver < 9) {
+        q("UPDATE payslips SET
+              deductions = deductions - late_deduction + FLOOR(late_count / 3) * ?,
+              net_salary = net_salary + late_deduction - FLOOR(late_count / 3) * ?,
+              late_deduction = FLOOR(late_count / 3) * ?
+           WHERE status <> 'TERBIT MANUAL'", [LATE_PENALTY, LATE_PENALTY, LATE_PENALTY]);
     }
 
     q("INSERT INTO settings (setting_key, setting_value, description) VALUES ('SCHEMA_VERSION', ?, 'Versi struktur database (otomatis)')

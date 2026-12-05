@@ -512,7 +512,7 @@ function payslip_view(array $p, ?array $u): array
     }
     $manual = $p['status'] === 'TERBIT MANUAL';
     $late = (int)$p['late_count'];
-    $v['late_deduction'] = $manual ? (int)$p['late_deduction'] : ($late >= 3 ? $late - 2 : 0) * LATE_PENALTY;
+    $v['late_deduction'] = $manual ? (int)$p['late_deduction'] : late_deduction_for($late);
     if (($u && is_bonus_exempt($u))) $v['on_time_bonus'] = 0;
     elseif (!$manual) $v['on_time_bonus'] = $late === 0 ? ON_TIME_BONUS : 0;
     $kes = (int)$v['has_bpjs_kes'] ? (int)$v['bpjs_kes_amount'] : 0;

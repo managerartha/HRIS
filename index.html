@@ -2444,7 +2444,7 @@
             }
 
             const lateCount = parseInt(p.LATE_COUNT || 0, 10);
-            const penalizedCount = (lateCount >= 3) ? (lateCount - 2) : 0;
+            const penalizedCount = Math.floor(lateCount / 3); // Rp 50.000 per kelipatan 3x terlambat
             const lateDed = (p.STATUS === 'TERBIT MANUAL') ? parseInt(p.LATE_DEDUCTION || 0, 10) : (penalizedCount * 50000);
             p.LATE_DEDUCTION = lateDed;
 
