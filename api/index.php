@@ -92,7 +92,7 @@ try {
             case 'retryContractDrive': $res = action_retry_contract_drive($me, $data); break;
             case 'saveContractEvaluation': $res = action_save_contract_evaluation($me, $data); break;
             case 'saveContractSettings': $res = action_save_contract_settings($me, $data); break;
-            case 'testContractDrive': $res = action_test_contract_drive(); break;
+            case 'testContractDrive': $res = action_test_contract_drive($data); break;
             case 'remindAbsent':
                 if ($me['role'] !== 'ADMIN' && !has_perm($me, PERM_ATT_ALL)) throw new ApiError('Akses ditolak.', 403);
                 $res = action_remind_absent($me, $data);

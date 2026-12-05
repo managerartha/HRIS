@@ -6527,7 +6527,7 @@
     async function testContractDrive() {
       const st = document.getElementById('kDriveStatus');
       st.innerHTML = "<i class='fa-solid fa-circle-notch fa-spin'></i> Menghubungi...";
-      const res = await apiCall('testContractDrive', {});
+      const res = await apiCall('testContractDrive', { driveUrl: document.getElementById('kDriveUrl').value.trim(), driveSecret: document.getElementById('kDriveSecret').value.trim() });
       st.innerHTML = res.success ? "<span class='text-emerald-600'><i class='fa-solid fa-circle-check'></i> " + esc(res.message) + "</span>"
         : "<span class='text-red-600'><i class='fa-solid fa-triangle-exclamation'></i> " + esc(res.message) + "</span>";
     }

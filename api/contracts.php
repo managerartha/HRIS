@@ -641,9 +641,9 @@ function drive_configured(): bool
     return ccfg('DRIVE_URL') !== '' && ccfg('DRIVE_SECRET') !== '';
 }
 
-function drive_call(array $payload): array
+function drive_call(array $payload, ?string $url = null, ?string $secret = null): array
 {
-    $url = ccfg('DRIVE_URL'); $secret = ccfg('DRIVE_SECRET');
+    $url = $url ?? ccfg('DRIVE_URL'); $secret = $secret ?? ccfg('DRIVE_SECRET');
     if ($url === '' || $secret === '') throw new ApiError('Google Drive belum dihubungkan (Pengaturan Kontrak).');
     if (!function_exists('curl_init')) throw new ApiError('Ekstensi cURL PHP tidak aktif di hosting.');
     $payload['secret'] = $secret;
@@ -1198,8 +1198,20 @@ function action_save_contract_settings(array $me, array $d): array
     return ['success' => true, 'message' => 'Pengaturan kontrak disimpan.'];
 }
 
-function action_test_contract_drive(): array
+function action_test_contract_drive(array $d = []): array
 {
-    $r = drive_call(['action' => 'ping']);
-    return ['success' => true, 'message' => (string)($r['message'] ?? 'Terhubung ke Google Drive.')];
+    // Pakai isian di layar (belum tentu sudah disimpan); jika berhasil, langsung disimpan.
+    $url = trim((string)($d['driveUrl'] ?? ''));
+    $secret = trim((string)($d['driveSecret'] ?? ''));
+    if ($url === '') $url = ccfg('DRIVE_URL');
+    if ($secret === '') $secret = ccfg('DRIVE_SECRET');
+    if ($url === '' || $secret === '') throw new ApiError('Isi URL Web App dan kunci rahasia terlebih dahulu.');
+    if (!preg_match('#^https://script\.google\.com/macros/s/[A-Za-z0-9_\-]+/exec$#', $url)) {
+        throw new ApiError('URL Web App tidak valid. Contoh: https://script.google.com/macros/s/AKfy.../exec');
+    }
+    if (strlen($secret) < 16) throw new ApiError('Kunci rahasia minimal 16 karakter.');
+    $r = drive_call(['action' => 'ping'], $url, $secret);
+    ccfg_set('DRIVE_URL', $url);
+    ccfg_set('DRIVE_SECRET', $secret);
+    return ['success' => true, 'message' => (string)($r['message'] ?? 'Terhubung ke Google Drive.') . ' Pengaturan Drive tersimpan.'];
 }
