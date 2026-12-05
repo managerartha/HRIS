@@ -1737,13 +1737,14 @@
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-600 mb-1">Kontrak ke-</label>
-            <input type="number" id="kSeq" min="1" required value="1" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+            <input type="number" id="kSeq" min="0" required value="1" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-600 mb-1">Jenis</label>
             <select id="kType" onchange="onContractTypeChange()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold">
               <option value="PKWT">PKWT (kontrak / waktu tertentu)</option>
               <option value="PKWTT">PKWTT (karyawan tetap)</option>
+              <option value="PERCOBAAN" id="kTypeProbation">Masa Percobaan (probation)</option>
             </select>
           </div>
           <div>
@@ -6196,7 +6197,7 @@
       box.innerHTML = mine.map(c => {
         const sign = c.STATUS === 'MENUNGGU_TTD';
         return "<div class='flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-2xl border " + (sign ? 'border-amber-300 bg-amber-50' : 'border-slate-100 bg-slate-50') + "'>" +
-          "<div class='min-w-0'><p class='text-xs font-extrabold text-slate-800'>Kontrak ke-" + c.SEQ + " · " + esc(c.CONTRACT_TYPE) + " " + contractStatusBadge(c) + "</p>" +
+          "<div class='min-w-0'><p class='text-xs font-extrabold text-slate-800'>" + contractLabel(c) + " " + contractStatusBadge(c) + "</p>" +
           "<p class='text-[11px] text-slate-500'>" + contractPeriod(c) + (c.POSITION ? ' · ' + esc(c.POSITION) : '') + "</p>" + daysLeftHtml(c) + "</div>" +
           "<div class='flex gap-2 shrink-0'>" +
           (sign ? "<button onclick=\"openSignContract('" + esc(c.CONTRACT_ID) + "')\" class='px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[11px] font-bold'><i class='fa-solid fa-signature'></i> Baca & Tanda Tangani</button>" : '') +
@@ -6279,14 +6280,14 @@
         if (isAdmin && c.DRIVE_URL) acts.push("<a href='" + esc(c.DRIVE_URL) + "' target='_blank' rel='noopener' class='px-2.5 py-1.5 rounded-lg text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700'><i class='fa-brands fa-google-drive'></i> Drive</a>");
         if (isAdmin && c.DRIVE_ERROR) acts.push(btn('bg-red-50 hover:bg-red-100 text-red-600', 'fa-rotate', 'Kirim ulang Drive', "retryContractDrive('" + id + "')"));
         if ((c.STATUS === 'AKTIF' || c.STATUS === 'SELESAI') && c.CAN_EVALUATE) acts.push(btn(c.HAS_EVAL ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700' : 'bg-amber-100 hover:bg-amber-200 text-amber-800', 'fa-clipboard-list', c.HAS_EVAL ? 'Lihat Evaluasi' : 'Evaluasi', "openContractEval('" + id + "')"));
-        if (isAdmin && (c.STATUS === 'AKTIF' || c.STATUS === 'SELESAI') && !c.RENEWED_BY && c.CONTRACT_TYPE === 'PKWT' && c.EVAL_RECOMMENDATION !== 'TIDAK_DIPERPANJANG')
-          acts.push(btn('bg-emerald-600 hover:bg-emerald-700 text-white', 'fa-file-circle-plus', c.EVAL_RECOMMENDATION === 'ANGKAT_TETAP' ? 'Kontrak Tetap' : 'Perpanjang', "openContractForm(null, false, '" + id + "')"));
+        if (isAdmin && (c.STATUS === 'AKTIF' || c.STATUS === 'SELESAI') && !c.RENEWED_BY && (c.CONTRACT_TYPE === 'PKWT' || c.CONTRACT_TYPE === 'PERCOBAAN') && c.EVAL_RECOMMENDATION !== 'TIDAK_DIPERPANJANG')
+          acts.push(btn('bg-emerald-600 hover:bg-emerald-700 text-white', 'fa-file-circle-plus', c.EVAL_RECOMMENDATION === 'ANGKAT_TETAP' ? 'Kontrak Tetap' : (c.CONTRACT_TYPE === 'PERCOBAAN' ? 'Buat Kontrak ke-1' : 'Perpanjang'), "openContractForm(null, false, '" + id + "')"));
         if (isAdmin && (c.STATUS === 'MENUNGGU_TTD' || c.IS_LEGACY) && c.STATUS !== 'BATAL') acts.push(btn('bg-slate-100 hover:bg-slate-200 text-slate-700', 'fa-pen', 'Ubah', "openContractForm('" + id + "')"));
         if (isAdmin && (c.STATUS === 'MENUNGGU_TTD' || c.IS_LEGACY || c.STATUS === 'BATAL')) acts.push(btn('bg-red-50 hover:bg-red-100 text-red-600', 'fa-trash', c.STATUS === 'MENUNGGU_TTD' ? 'Batalkan' : 'Hapus', "cancelContract('" + id + "')"));
         const rec = c.EVAL_RECOMMENDATION ? (contractData.recommendations || {})[c.EVAL_RECOMMENDATION] || c.EVAL_RECOMMENDATION : '';
         return "<tr class='hover:bg-slate-50/60 align-top'>" +
           "<td class='py-3 px-3'><p class='font-bold text-slate-800'>" + esc(c.FULL_NAME) + "</p><p class='text-[10px] text-slate-400'>" + esc(c.EMP_ID) + (c.POSITION ? ' · ' + esc(c.POSITION) : '') + "</p></td>" +
-          "<td class='py-3 px-3'><p class='font-semibold'>Ke-" + c.SEQ + " · " + esc(c.CONTRACT_TYPE) + "</p><p class='text-[10px] text-slate-400'>" + (c.IS_LEGACY ? 'Kontrak kertas (input tanggal)' : esc(c.CONTRACT_NO || '')) + "</p></td>" +
+          "<td class='py-3 px-3'><p class='font-semibold'>" + contractLabel(c).replace('Kontrak ke-', 'Ke-') + "</p><p class='text-[10px] text-slate-400'>" + (c.IS_LEGACY ? (c.CONTRACT_TYPE === 'PERCOBAAN' ? 'Input tanggal' : 'Kontrak kertas (input tanggal)') : esc(c.CONTRACT_NO || '')) + "</p></td>" +
           "<td class='py-3 px-3 whitespace-nowrap'>" + contractPeriod(c) + daysLeftHtml(c) + "</td>" +
           "<td class='py-3 px-3'>" + contractStatusBadge(c) + (c.EMP_SIGNED_AT ? "<p class='text-[10px] text-slate-400 mt-1'>TTD " + esc(String(c.EMP_SIGNED_AT).substring(0, 16)) + "</p>" : '') +
             (isAdmin && c.DRIVE_ERROR ? "<p class='text-[10px] text-red-600 mt-1'><i class='fa-solid fa-triangle-exclamation'></i> " + esc(c.DRIVE_ERROR) + "</p>" : '') + "</td>" +
@@ -6323,8 +6324,11 @@
       return (contractData.contracts || []).filter(c => sameEmp(c.EMP_ID, empId) && c.STATUS !== 'BATAL' && c.CONTRACT_ID !== exceptId)
         .sort((a, b) => String(b.START_DATE).localeCompare(String(a.START_DATE)))[0] || null;
     }
-    function addDaysIso(iso, n) { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return d.toISOString().substring(0, 10); }
-    function addYearIso(iso) { const d = new Date(iso + 'T00:00:00'); d.setFullYear(d.getFullYear() + 1); return d.toISOString().substring(0, 10); }
+    function localIso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+    function addDaysIso(iso, n) { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return localIso(d); }
+    function addYearIso(iso) { const d = new Date(iso + 'T00:00:00'); d.setFullYear(d.getFullYear() + 1); return localIso(d); }
+    function addMonthsIso(iso, n) { const d = new Date(iso + 'T00:00:00'); d.setMonth(d.getMonth() + n); return localIso(d); }
+    function contractLabel(c) { return c.CONTRACT_TYPE === 'PERCOBAAN' ? 'Masa Percobaan' : 'Kontrak ke-' + c.SEQ + ' · ' + esc(c.CONTRACT_TYPE); }
     function setK(id, v) { const el = document.getElementById(id); if (el) el.value = v === null || v === undefined ? '' : v; }
 
     async function openContractForm(editId, legacy, renewFromId) {
@@ -6337,6 +6341,9 @@
       document.getElementById('kFormTitle').innerText = edit ? 'Ubah Kontrak' : (isLegacy ? 'Input Kontrak Berjalan (Kertas)' : (from ? 'Perpanjangan / Kontrak Baru' : 'Buat Kontrak Kerja'));
       document.getElementById('kLegacyNote').classList.toggle('hidden', !isLegacy);
       document.querySelectorAll('#formContract .k-full').forEach(el => el.classList.toggle('hidden', isLegacy));
+      const probOpt = document.getElementById('kTypeProbation');
+      probOpt.hidden = !isLegacy; probOpt.disabled = !isLegacy;
+      if (!edit) { setK('kType', 'PKWT'); setK('kEnd', ''); }
       document.getElementById('btnSubmitContract').innerText = isLegacy ? 'Simpan' : (edit ? 'Simpan Perubahan' : 'Terbitkan & Kirim ke Karyawan');
       document.getElementById('kFormWarning').classList.add('hidden');
       const empSel = document.getElementById('kEmp');
@@ -6376,14 +6383,19 @@
         if (last.BODY && !last.IS_LEGACY) setK('kBody', last.BODY); // pakai isi kontrak sebelumnya (mis. Pasal 6 khusus)
         if (last.END_DATE) { setK('kStart', addDaysIso(last.END_DATE, 1)); onContractStartChange(); }
       }
+      onContractTypeChange();
     }
     function onContractStartChange() {
       const s = document.getElementById('kStart').value;
-      if (s && !document.getElementById('kEnd').value) setK('kEnd', addDaysIso(addYearIso(s), -1));
+      const prob = document.getElementById('kType').value === 'PERCOBAAN';
+      if (s && !document.getElementById('kEnd').value) setK('kEnd', addDaysIso(prob ? addMonthsIso(s, 3) : addYearIso(s), -1));
     }
     function onContractTypeChange() {
-      const tetap = document.getElementById('kType').value === 'PKWTT';
-      document.getElementById('kEndWrap').classList.toggle('hidden', tetap);
+      const type = document.getElementById('kType').value;
+      document.getElementById('kEndWrap').classList.toggle('hidden', type === 'PKWTT');
+      const seq = document.getElementById('kSeq');
+      if (type === 'PERCOBAAN') { seq.value = 0; seq.readOnly = true; seq.title = 'Masa percobaan tidak dihitung sebagai kontrak'; }
+      else { seq.readOnly = false; seq.title = ''; if (!(parseInt(seq.value, 10) > 0)) seq.value = 1; }
     }
 
     function contractFormPayload() {
@@ -6432,7 +6444,7 @@
       const isAdmin = currentUser.ROLE === 'ADMIN';
       const readOnly = c.HAS_EVAL && !isAdmin;
       document.getElementById('evalHeader').innerHTML = "<p class='font-extrabold text-slate-800'>" + esc(c.FULL_NAME) + " <span class='font-normal text-slate-400'>(" + esc(c.EMP_ID) + ")</span></p>" +
-        "<p class='text-slate-500'>" + esc(c.POSITION || '-') + " · Kontrak ke-" + c.SEQ + " · " + contractPeriod(c) + "</p>" + daysLeftHtml(c) +
+        "<p class='text-slate-500'>" + esc(c.POSITION || '-') + " · " + contractLabel(c) + " · " + contractPeriod(c) + "</p>" + daysLeftHtml(c) +
         (c.HAS_EVAL ? "<p class='mt-1 text-indigo-700 font-bold'>Sudah dievaluasi oleh " + esc(c.EVAL_BY) + " (" + esc(String(c.EVAL_AT || '').substring(0, 16)) + ")" + (isAdmin ? ' — Admin dapat memperbarui.' : '') + "</p>" : '');
       const scores = c.EVAL_SCORES || {};
       document.getElementById('evalAspects').innerHTML = Object.entries(contractData.aspects || {}).map(([k, label]) =>

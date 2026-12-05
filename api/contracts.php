@@ -733,7 +733,7 @@ function contract_push_drive(array $c, string $kind): array
     $isEval = $kind === 'evaluation';
     try {
         $bytes = $isEval ? evaluation_pdf_bytes($c) : contract_pdf_bytes($c);
-        $name = ($isEval ? 'Evaluasi Kontrak ke-' : 'Kontrak ke-') . (int)$c['seq'] . ' - ' . $c['full_name']
+        $name = ($isEval ? 'Evaluasi ' : '') . contract_label($c) . ' - ' . $c['full_name']
             . ($isEval ? ' - ' . date('Y-m-d', strtotime((string)$c['eval_at'])) : ' - ' . preg_replace('#[/\\\\]#', '-', (string)$c['contract_no'])) . '.pdf';
         $res = drive_call(['action' => 'upload', 'folder' => contract_drive_folder($c), 'fileName' => $name,
             'mimeType' => 'application/pdf', 'base64' => base64_encode($bytes)]);
@@ -795,7 +795,7 @@ function evaluation_pdf_bytes(array $c): string
     $pdf->kvTable([
         ['Nama karyawan', $c['full_name'] . ' (' . $c['emp_id'] . ')'],
         ['Jabatan', $c['position'] ?: '-'],
-        ['Kontrak', 'Ke-' . (int)$c['seq'] . ' (' . ($c['contract_type'] === 'PKWTT' ? 'PKWTT' : 'PKWT') . ')' . ($c['contract_no'] ? ' - No. ' . $c['contract_no'] : '')],
+        ['Kontrak', ($c['contract_type'] === 'PERCOBAAN' ? 'Masa Percobaan' : 'Ke-' . (int)$c['seq'] . ' (' . ($c['contract_type'] === 'PKWTT' ? 'PKWTT' : 'PKWT') . ')') . ($c['contract_no'] ? ' - No. ' . $c['contract_no'] : '')],
         ['Masa kontrak', date_long_id($c['start_date']) . ' s/d ' . date_long_id($c['end_date'])],
     ]);
     $att = json_decode((string)$c['eval_attendance'], true) ?: [];
@@ -840,6 +840,12 @@ function evaluation_pdf_bytes(array $c): string
 /* ================================================================== */
 /* Data untuk tampilan                                                  */
 /* ================================================================== */
+
+/** "Masa Percobaan" atau "Kontrak ke-N". */
+function contract_label(array $c): string
+{
+    return ($c['contract_type'] ?? '') === 'PERCOBAAN' ? 'Masa Percobaan' : 'Kontrak ke-' . (int)$c['seq'];
+}
 
 function contract_view_status(array $c): string
 {
@@ -925,7 +931,7 @@ function contract_alerts(array $me): array
             $to = hr_recipients();
             if ($evaluator !== '' && ($ev = q_one('SELECT email FROM users WHERE emp_id = ?', [$evaluator]))) $to[] = $ev['email'];
             queue_mail(array_values(array_unique($to)), 'Pengingat: kontrak ' . $c['full_name'] . ' ' . $when,
-                mail_layout('Kontrak karyawan segera berakhir', '<p>Kontrak kerja ke-' . (int)$c['seq'] . ' <b>' . htmlspecialchars($c['full_name'])
+                mail_layout('Kontrak karyawan segera berakhir', '<p>' . contract_label($c) . ' <b>' . htmlspecialchars($c['full_name'])
                     . '</b> (' . htmlspecialchars($c['position']) . ') ' . htmlspecialchars($when) . '.</p>'
                     . '<p>Silakan isi <b>evaluasi kontrak</b> di menu <b>Kontrak</b> HRIS'
                     . ($evaluator !== '' ? ' (penilai: atasan divisi)' : '') . ', lalu tentukan perpanjangan.</p>'));
@@ -983,13 +989,16 @@ function contract_input(array $d, ?array $existing): array
     $emp = q_one('SELECT * FROM users WHERE emp_id = ?', [(string)($d['empId'] ?? ($existing['emp_id'] ?? ''))]);
     if (!$emp) throw new ApiError('Pilih karyawan.');
     $legacy = to_bool($d['isLegacy'] ?? ($existing['is_legacy'] ?? false));
-    $type = strtoupper((string)($d['contractType'] ?? 'PKWT')) === 'PKWTT' ? 'PKWTT' : 'PKWT';
+    $rawType = strtoupper((string)($d['contractType'] ?? 'PKWT'));
+    $type = in_array($rawType, ['PKWTT', 'PERCOBAAN'], true) ? $rawType : 'PKWT';
+    if ($type === 'PERCOBAAN' && !$legacy) throw new ApiError('Masa percobaan hanya bisa diinput lewat "Input Kontrak Berjalan".');
     $start = parse_date_any($d['startDate'] ?? null);
-    $end = $type === 'PKWT' ? parse_date_any($d['endDate'] ?? null) : null;
+    $end = $type !== 'PKWTT' ? parse_date_any($d['endDate'] ?? null) : null;
     if (!$start) throw new ApiError('Tanggal mulai kontrak wajib diisi.');
-    if ($type === 'PKWT' && !$end) throw new ApiError('Tanggal selesai kontrak wajib diisi (PKWT).');
+    if ($type !== 'PKWTT' && !$end) throw new ApiError($type === 'PERCOBAAN' ? 'Tanggal selesai masa percobaan wajib diisi.' : 'Tanggal selesai kontrak wajib diisi (PKWT).');
     if ($end && $end <= $start) throw new ApiError('Tanggal selesai harus setelah tanggal mulai.');
-    $seq = max(1, (int)($d['seq'] ?? 1));
+    // Masa percobaan tidak dihitung sebagai kontrak (seq 0) -> kontrak berikutnya menjadi ke-1
+    $seq = $type === 'PERCOBAAN' ? 0 : max(1, (int)($d['seq'] ?? 1));
     $c = [
         'emp_id' => $emp['emp_id'], 'full_name' => $emp['full_name'], 'is_legacy' => $legacy ? 1 : 0,
         'contract_type' => $type, 'start_date' => $start, 'end_date' => $end, 'seq' => $seq,
