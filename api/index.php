@@ -387,6 +387,49 @@ function ensure_payslips(?string $onlyEmpId): void
         q("UPDATE payslips SET overtime_hours = ?, overtime_pay = ? WHERE emp_id = ? AND period = ? AND status <> 'TERBIT MANUAL'",
             [$otHours, $otPay, $id, $period]);
     }
+    refresh_past_payslip_lates($onlyEmpId);
+}
+
+/**
+ * Slip BULAN LALU (non-manual): jumlah telat dihitung ulang dari data absensi terbaru,
+ * agar perubahan absen setelah bulan berganti (mis. koreksi absen disetujui) ikut terbawa ke slip.
+ * Slip yang lebih lama tidak diubah. Hanya kolom telat, potongan telat & bonus ketepatan waktu yang disesuaikan.
+ */
+function refresh_past_payslip_lates(?string $onlyEmpId): void
+{
+    $prev = strtotime(date('Y-m-01') . ' -1 month');
+    $prevPeriod = MONTH_NAMES_ID[(int)date('n', $prev) - 1] . ' ' . date('Y', $prev);
+    $slips = $onlyEmpId
+        ? q_all("SELECT * FROM payslips WHERE emp_id = ? AND period = ? AND status <> 'TERBIT MANUAL'", [$onlyEmpId, $prevPeriod])
+        : q_all("SELECT * FROM payslips WHERE period = ? AND status <> 'TERBIT MANUAL'", [$prevPeriod]);
+    if (!$slips) return;
+
+    $lateByEmp = []; $reqByEmp = []; $users = [];
+    foreach (q_all("SELECT emp_id, date FROM attendance WHERE status = 'TERLAMBAT'") as $a) $lateByEmp[$a['emp_id']][] = $a['date'];
+    foreach (q_all("SELECT emp_id, start_date, end_date FROM requests WHERE LOWER(type) LIKE '%terlambat%'
+                    AND UPPER(status) IN ('APPROVED','DISETUJUI')") as $r) $reqByEmp[$r['emp_id']][] = $r;
+    foreach (q_all('SELECT * FROM users') as $u) $users[$u['emp_id']] = $u;
+
+    foreach ($slips as $p) {
+        $range = period_range((string)$p['period']);
+        if (!$range) continue;
+        [$from, $to] = $range;
+        $late = 0; $excused = 0;
+        foreach (array_unique($lateByEmp[$p['emp_id']] ?? []) as $date) {
+            if ($date < $from || $date > $to) continue;
+            if (date_covered_by($date, $reqByEmp[$p['emp_id']] ?? [])) $excused++; else $late++;
+        }
+        $u = $users[$p['emp_id']] ?? null;
+        $lateDed = late_deduction_for($late);
+        $bonus = ($u && is_bonus_exempt($u)) || $late > 0 ? 0 : ON_TIME_BONUS;
+        if ($late === (int)$p['late_count'] && $excused === (int)$p['excused_late_count']
+            && $lateDed === (int)$p['late_deduction'] && $bonus === (int)$p['on_time_bonus']) continue;
+        $dDed = $lateDed - (int)$p['late_deduction'];
+        $dBonus = $bonus - (int)$p['on_time_bonus'];
+        q('UPDATE payslips SET late_count = ?, excused_late_count = ?, late_deduction = ?, on_time_bonus = ?,
+              deductions = deductions + ?, net_salary = net_salary + ? WHERE pay_id = ?',
+            [$late, $excused, $lateDed, $bonus, $dDed, $dBonus - $dDed, $p['pay_id']]);
+    }
 }
 
 /* ================================================================== */
