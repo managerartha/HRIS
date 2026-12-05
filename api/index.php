@@ -19,6 +19,7 @@ require __DIR__ . '/lib.php';
 require __DIR__ . '/features.php';
 require __DIR__ . '/features2.php';
 require __DIR__ . '/contracts.php';
+require __DIR__ . '/emersia.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -53,7 +54,7 @@ try {
             'saveManualPayslip', 'updateOfficeSettings', 'resolveMapsLink', 'addHoliday', 'deleteHoliday',
             'getEmailSettings', 'saveEmailSettings', 'testEmail', 'sendPayslipEmails',
             'createAnnouncement', 'deleteAnnouncement', 'getAuditLog',
-            'saveContract', 'previewContract', 'cancelContract', 'retryContractDrive', 'saveContractSettings', 'testContractDrive'];
+            'saveContract', 'previewContract', 'cancelContract', 'retryContractDrive', 'saveContractSettings', 'testContractDrive', 'saveEmersiaCoordinators'];
         if (in_array($action, $adminOnly, true) && $me['role'] !== 'ADMIN') {
             throw new ApiError('Akses ditolak: fitur ini khusus Admin.', 403);
         }
@@ -93,6 +94,10 @@ try {
             case 'saveContractEvaluation': $res = action_save_contract_evaluation($me, $data); break;
             case 'saveContractSettings': $res = action_save_contract_settings($me, $data); break;
             case 'testContractDrive': $res = action_test_contract_drive($data); break;
+            case 'getEmersiaPanel': $res = action_get_emersia_panel($me); break;
+            case 'saveEmersiaCoordinators': $res = action_save_emersia_coordinators($me, $data); break;
+            case 'swapDuty': $res = action_swap_duty($me, $data); break;
+            case 'verifyDutyAttendance': $res = action_verify_duty_attendance($me, $data); break;
             case 'remindAbsent':
                 if ($me['role'] !== 'ADMIN' && !has_perm($me, PERM_ATT_ALL)) throw new ApiError('Akses ditolak.', 403);
                 $res = action_remind_absent($me, $data);
@@ -280,6 +285,12 @@ function action_dashboard(array $me): array
         'agendas' => array_map('out_agenda', q_all('SELECT * FROM agendas ORDER BY created_at DESC, agenda_id DESC')),
         'duties' => array_map('out_duty', $duties),
         'isContractEvaluator' => in_array($me['emp_id'], array_values(contract_evaluators()), true),
+        'emersiaSpots' => (function () use ($activeDuty, $empId, $today) {
+            try { return ($activeDuty || find_travel_duty($empId, $today)) ? [] : emersia_spots_today($today); } catch (Throwable $e) { return []; }
+        })(),
+        'emersia' => (function () use ($me) {
+            try { return emersia_dashboard_info($me); } catch (Throwable $e) { error_log('[HRIS emersia] ' . $e->getMessage()); return ['isCoordinator' => false, 'pending' => []]; }
+        })(),
         'contractAlerts' => (function () use ($me) {
             try { return contract_alerts($me); } catch (Throwable $e) { error_log('[HRIS kontrak] ' . $e->getMessage()); return []; }
         })(),
@@ -495,6 +506,17 @@ function action_submit_attendance(array $me, array $d): array
     }
 
     $dist = distance_meters($tLat, $tLng, $lat, $lng);
+    $pendingDuty = null;
+    if ($dist > $maxR && !$duty && !$travel) {
+        // Belum ditugaskan, tetapi berada di radius lokasi dinas Hotel Emersia yang aktif hari ini
+        // (mis. pengganti mendadak): absen dicatat dengan status menunggu verifikasi Admin / Koordinator.
+        $pendingDuty = emersia_duty_near($lat, $lng, $today);
+        if ($pendingDuty) {
+            $dist = distance_meters((float)$pendingDuty['latitude'], (float)$pendingDuty['longitude'], $lat, $lng);
+            $maxR = (float)($pendingDuty['radius_meters'] ?: 50);
+            $locName = VERIFY_PENDING_LABEL . $pendingDuty['location_name'];
+        }
+    }
     if ($dist > $maxR) {
         $accTxt = $accuracy !== null ? ' Akurasi GPS HP Anda ±' . round($accuracy) . 'm — coba tekan Refresh GPS di dekat jendela / area terbuka.' : '';
         return ['success' => false, 'message' => 'Gagal! Posisi Anda berada ' . $dist . ' meter dari lokasi target (Maksimal ' . $maxR . 'm).' . $accTxt];
@@ -509,13 +531,22 @@ function action_submit_attendance(array $me, array $d): array
         $path = save_data_url($photo, 'attendance', IMAGE_MIMES, 3 * 1048576);
         try {
             q('INSERT INTO attendance (att_id, date, emp_id, full_name, checkin_time, latitude, longitude, distance_meters,
-                 gps_accuracy, checkin_photo, status, location_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                 gps_accuracy, checkin_photo, status, location_name, verify_status, verify_duty_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                 [random_id('attendance', 'att_id', 'ATT'), $today, $empId, $me['full_name'], $now, $lat, $lng, $dist,
-                    $accuracy, $path, $status, $locName]);
+                    $accuracy, $path, $status, $locName, $pendingDuty ? 'PENDING' : '', $pendingDuty ? $pendingDuty['duty_id'] : '']);
         } catch (PDOException $e) {
             @unlink(dirname(__DIR__) . '/' . $path);
             if ($e->getCode() === '23000') return ['success' => false, 'message' => 'Anda sudah melakukan Absen Masuk hari ini.'];
             throw $e;
+        }
+        if ($pendingDuty) {
+            emersia_notify_managers('Verifikasi absen dinas: ' . $me['full_name'] . ' di ' . $pendingDuty['location_name'],
+                'Absen dinas menunggu verifikasi',
+                '<p><b>' . htmlspecialchars($me['full_name']) . '</b> absen masuk jam ' . substr($now, 0, 5) . ' di <b>'
+                . htmlspecialchars($pendingDuty['location_name']) . '</b>, padahal belum terdaftar tugas dinas di sana hari ini.</p>'
+                . '<p>Buka HRIS untuk menyetujui (sebagai pengganti / tambahan) atau menolak absen ini.</p>');
+            return ['success' => true, 'message' => 'Absen Masuk tercatat jam ' . substr($now, 0, 5) . ' di ' . $pendingDuty['location_name']
+                . '. Karena Anda belum terdaftar tugas dinas di sini, absen ini menunggu verifikasi Koordinator / HR.'];
         }
         return ['success' => true, 'message' => 'Absen Masuk berhasil dicatat pada jam ' . substr($now, 0, 5) . ' (' . $status . ')'];
     }

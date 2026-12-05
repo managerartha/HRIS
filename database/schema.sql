@@ -81,6 +81,9 @@ CREATE TABLE IF NOT EXISTS attendance (
   checkout_distance  DECIMAL(10,1) NULL,
   status            VARCHAR(20)  NOT NULL DEFAULT 'TEPAT WAKTU',
   location_name     VARCHAR(255) NOT NULL DEFAULT '',
+  verify_status     VARCHAR(10)  NOT NULL DEFAULT '',
+  verify_duty_id    VARCHAR(20)  NOT NULL DEFAULT '',
+  verify_by         VARCHAR(150) NOT NULL DEFAULT '',
   created_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uq_attendance_emp_date (emp_id, date),
   KEY idx_attendance_date (date)

@@ -310,6 +310,10 @@
               <i class="fa-solid fa-file-contract w-5"></i> <span id="navContractsLabel">Kontrak Karyawan</span>
               <span id="badgeContractCount" class="ml-auto bg-amber-400 text-slate-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full hidden">0</span>
             </button>
+            <button onclick="switchTab('emersia')" id="nav-emersia" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 transition text-left relative hidden">
+              <i class="fa-solid fa-hotel w-5"></i> Dinas Hotel Emersia
+              <span id="badgeEmersiaCount" class="ml-auto bg-amber-400 text-slate-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full hidden">0</span>
+            </button>
             <button onclick="openAttendanceReportModal()" id="nav-adminReport" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 transition text-left text-amber-300">
               <i class="fa-solid fa-file-pdf w-5"></i> Laporan Presensi (PDF)
             </button>
@@ -430,6 +434,8 @@
           <!-- KARTU STATUS SAYA HARI INI -->
           <!-- Pengingat kontrak kerja (tanda tangan / evaluasi / perpanjangan) -->
           <div id="contractAlertBox" class="hidden bg-indigo-50 border border-indigo-200 rounded-2xl p-4 space-y-2"></div>
+          <!-- Absen dinas Hotel Emersia yang menunggu verifikasi (Admin / Koordinator) -->
+          <div id="emersiaAlertBox" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2"></div>
 
           <div id="todayStatusCard" class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-100 flex flex-col sm:flex-row sm:items-center gap-4">
             <div class="flex items-center gap-3 flex-1 min-w-0">
@@ -932,6 +938,21 @@
             </div>
           </div>
 
+          <div id="emersiaAdminCard" class="bg-white rounded-2xl p-5 shadow-sm border border-amber-100 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-extrabold text-slate-800"><i class="fa-solid fa-hotel text-amber-600"></i> Dinas Hotel Emersia</h3>
+                <p class="text-[11px] text-slate-500">Absen pengganti yang belum ditugaskan menunggu verifikasi di sini. Koordinator bisa ganti personel & memverifikasi tugas dinas yang lokasinya memuat kata "Emersia".</p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <label class="text-[11px] font-bold text-slate-600">Koordinator</label>
+                <select id="emersiaCoordSel" class="px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-[11px] font-semibold max-w-[180px]"></select>
+                <button onclick="saveEmersiaCoordinator()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-[11px] font-bold">Simpan</button>
+              </div>
+            </div>
+            <div id="emersiaAdminPending"></div>
+          </div>
+
           <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse">
@@ -950,6 +971,21 @@
                 </tbody>
               </table>
             </div>
+          </div>
+        </div>
+
+        <div id="view-emersia" class="tab-content hidden space-y-6">
+          <div>
+            <h2 class="text-xl font-extrabold text-slate-900">Dinas Hotel Emersia</h2>
+            <p class="text-xs text-slate-500">Ganti personel konten kreator yang berhalangan & verifikasi absen pengganti</p>
+          </div>
+          <div class="bg-white rounded-2xl p-5 shadow-sm border border-amber-100 space-y-3">
+            <h3 class="text-sm font-extrabold text-slate-800"><i class="fa-solid fa-user-clock text-amber-600"></i> Absen menunggu verifikasi</h3>
+            <div id="emersiaCoordPending"></div>
+          </div>
+          <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 space-y-3">
+            <h3 class="text-sm font-extrabold text-slate-800"><i class="fa-solid fa-briefcase text-amber-600"></i> Tugas dinas Emersia (aktif & mendatang)</h3>
+            <div id="emersiaDutyList" class="space-y-2"></div>
           </div>
         </div>
 
@@ -1870,7 +1906,73 @@
     </div>
   </div>
 
-  <div id="modalRequest" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+  <!-- Modal Ganti Personel Dinas -->
+  <div id="modalDutySwap" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-3xl w-full max-w-md shadow-2xl overflow-hidden">
+      <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="font-extrabold text-base text-slate-800"><i class="fa-solid fa-people-arrows text-amber-600"></i> Ganti Personel Dinas</h3>
+        <button onclick="closeDutySwap()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-5 space-y-3 text-xs">
+        <div id="swapInfo" class="bg-amber-50 border border-amber-100 rounded-xl p-3 text-slate-700"></div>
+        <input type="hidden" id="swapDutyId">
+        <div>
+          <label class="block font-bold text-slate-600 mb-1">Diganti oleh</label>
+          <select id="swapNewEmp" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold"></select>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-600 mb-1">Mulai tanggal</label>
+          <input type="date" id="swapFrom" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+          <p class="text-[10px] text-slate-400 mt-1">Tugas lama berlaku sampai sehari sebelumnya; pengganti bertugas sampai akhir periode.</p>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-600 mb-1">Catatan (opsional)</label>
+          <input type="text" id="swapNote" maxlength="300" placeholder="mis. sakit" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+        </div>
+      </div>
+      <div class="p-5 border-t border-slate-100 flex gap-2">
+        <button onclick="closeDutySwap()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold">Batal</button>
+        <button id="btnSubmitSwap" onclick="submitDutySwap()" class="flex-1 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold">Simpan Pengganti</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Verifikasi Absen Pengganti -->
+  <div id="modalVerifyAtt" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-3xl w-full max-w-md shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="font-extrabold text-base text-slate-800"><i class="fa-solid fa-user-check text-amber-600"></i> Verifikasi Absen Dinas</h3>
+        <button onclick="closeVerifyAtt()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-5 space-y-3 text-xs overflow-y-auto">
+        <input type="hidden" id="verifyAttId">
+        <div id="verifyInfo"></div>
+        <label class="flex items-start gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer">
+          <input type="radio" name="verifyDecision" value="REPLACE" class="mt-0.5" onchange="onVerifyDecisionChange()">
+          <span class="flex-1"><b>Setujui sebagai pengganti</b><br><span class="text-slate-500">Menggantikan tugas dinas:</span>
+            <select id="verifyDutySel" class="mt-1 w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg font-semibold"></select></span>
+        </label>
+        <label class="flex items-start gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer">
+          <input type="radio" name="verifyDecision" value="EXTRA" class="mt-0.5" onchange="onVerifyDecisionChange()">
+          <span><b>Setujui sebagai personel tambahan</b><br><span class="text-slate-500">Hanya untuk tanggal ini, tugas orang lain tidak berubah.</span></span>
+        </label>
+        <label class="flex items-start gap-2 p-3 rounded-xl border border-red-100 bg-red-50/40 cursor-pointer">
+          <input type="radio" name="verifyDecision" value="REJECT" class="mt-0.5" onchange="onVerifyDecisionChange()">
+          <span><b class="text-red-600">Tolak</b><br><span class="text-slate-500">Absen dihapus (detail & foto tetap tercatat di Log Aktivitas).</span></span>
+        </label>
+        <div>
+          <label class="block font-bold text-slate-600 mb-1">Catatan (opsional)</label>
+          <input type="text" id="verifyNote" maxlength="300" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+        </div>
+      </div>
+      <div class="p-5 border-t border-slate-100 flex gap-2">
+        <button onclick="closeVerifyAtt()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold">Nanti</button>
+        <button id="btnSubmitVerify" onclick="submitVerifyAtt()" class="flex-1 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modalRequest" class=""fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
     <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 border border-slate-100">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <h3 class="font-extrabold text-base text-slate-800">Form Pengajuan HR</h3>
@@ -2619,6 +2721,9 @@
       } else if (tabId === 'adminDuties') {
         renderAdminDutiesTable();
         loadDashboardData();
+        loadEmersiaPanel();
+      } else if (tabId === 'emersia') {
+        loadEmersiaPanel();
       } else if (tabId === 'requests') {
         renderUserRequestsTable();
       } else if (tabId === 'payslip') {
@@ -2718,6 +2823,8 @@
         cachedData.todayAtt = res.userTodayAtt || null;
         cachedData.announcements = res.announcements || [];
         cachedData.contractAlerts = res.contractAlerts || [];
+        cachedData.emersia = res.emersia || { isCoordinator: false, pending: [] };
+        cachedData.emersiaSpots = res.emersiaSpots || [];
         cachedData.isContractEvaluator = !!res.isContractEvaluator;
 
         if (cachedData.payslips && cachedData.payslips.length > 0) {
@@ -3636,7 +3743,13 @@
         badge.className = "px-3 py-1 rounded-full text-xs font-extrabold bg-orange-100 text-orange-700";
         badge.innerText = "Lokasi bebas (hari perjalanan)";
       } else if (badge) {
-        if (distance <= t.radius) {
+        // Belum ditugaskan tetapi berada di radius lokasi dinas Hotel Emersia hari ini -> boleh absen, menunggu verifikasi
+        const spot = (!t.isDuty && distance > t.radius) ? (cachedData.emersiaSpots || []).find(sp =>
+          calculateDistanceMeters(parseCoord(sp.LAT, 0), parseCoord(sp.LNG, 0), lat, lng) <= sp.RADIUS) : null;
+        if (spot) {
+          badge.className = "px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-700";
+          badge.innerText = "Di radius " + spot.NAME + " (perlu verifikasi)";
+        } else if (distance <= t.radius) {
           badge.className = "px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-700";
           badge.innerText = distance + " Meter (Di dalam Radius)";
         } else {
@@ -4178,6 +4291,7 @@
               [d.TRAVEL_START ? 'berangkat ' + esc(d.TRAVEL_START) : '', d.TRAVEL_END ? 'kembali ' + esc(d.TRAVEL_END) : ''].filter(Boolean).join(', ') + "</p>" : "") + "</td>" +
           "<td class='py-3 px-3 text-slate-500'>" + esc(d.REASON) + "</td>" +
           "<td class='py-3 px-3 text-center whitespace-nowrap'>" +
+            "<button onclick='openDutySwap(\"" + d.DUTY_ID + "\")' class='text-amber-600 hover:underline font-bold text-[11px] mr-3'><i class='fa-solid fa-people-arrows'></i> Ganti</button>" +
             "<button onclick='openDutyModal(\"" + d.DUTY_ID + "\")' class='text-emerald-600 hover:underline font-bold text-[11px] mr-3'><i class='fa-solid fa-pen-to-square'></i> Edit</button>" +
             "<button onclick='deleteDuty(\"" + d.DUTY_ID + "\")' class='text-red-500 hover:underline font-bold text-[11px]'><i class='fa-solid fa-trash'></i> Hapus</button>" +
           "</td>" +
@@ -5519,6 +5633,7 @@
     function buildNotifications() {
       const items = [];
       try { items.push(...contractNotificationItems()); } catch (e) { console.warn(e); }
+      try { items.push(...emersiaNotificationItems()); } catch (e) { console.warn(e); }
       const seen = getNotifSeen();
       const canApprove = hasPerm('APPROVE');
       if (canApprove) {
@@ -6022,6 +6137,7 @@
       try { renderMyCalendar(); } catch (e) { console.warn(e); }
       try { renderAnnouncements(); } catch (e) { console.warn(e); }
       try { renderContractAlerts(); } catch (e) { console.warn(e); }
+      try { renderEmersiaAlerts(); } catch (e) { console.warn(e); }
       try { renderNotifications(); } catch (e) { console.warn(e); }
       try { updateQuickAbsenButton(); } catch (e) { console.warn(e); }
       try { showPendingAnnouncements(); } catch (e) { console.warn(e); }
@@ -6577,6 +6693,177 @@
         sub: a.TEXT,
         action: a.TYPE === 'SIGN' ? "switchTab('documents'); openSignContract('" + esc(a.CONTRACT_ID) + "')"
           : (a.TYPE === 'EVAL' ? "openContractEval('" + esc(a.CONTRACT_ID) + "')" : "switchTab('adminContracts')")
+      }));
+    }
+  </script>
+  <script>
+    // ================= DINAS HOTEL EMERSIA: ganti personel & verifikasi absen pengganti =================
+    let emersiaPanel = { duties: [], pending: [], users: [] };
+
+    async function loadEmersiaPanel() {
+      const isAdmin = currentUser && currentUser.ROLE === 'ADMIN';
+      if (!isAdmin && !(cachedData.emersia && cachedData.emersia.isCoordinator)) return;
+      const res = await apiCall('getEmersiaPanel', {});
+      if (!res || !res.success) return;
+      emersiaPanel = res;
+      if (isAdmin) {
+        const sel = document.getElementById('emersiaCoordSel');
+        const cur = (res.coordinators || [])[0] || '';
+        sel.innerHTML = "<option value=''>— Tidak ada —</option>" + res.users.map(u =>
+          "<option value='" + esc(u.EMP_ID) + "'" + (u.EMP_ID === cur ? ' selected' : '') + ">" + esc(u.FULL_NAME) + "</option>").join('');
+        renderEmersiaPending('emersiaAdminPending');
+      } else {
+        renderEmersiaPending('emersiaCoordPending');
+        renderEmersiaDuties();
+      }
+    }
+
+    function renderEmersiaPending(containerId) {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      const list = emersiaPanel.pending || [];
+      if (!list.length) { el.innerHTML = "<p class='text-[11px] text-slate-400'>Tidak ada absen yang menunggu verifikasi.</p>"; return; }
+      el.innerHTML = "<div class='space-y-2'>" + list.map(a =>
+        "<div class='flex items-center gap-3 bg-amber-50 border border-amber-100 rounded-xl p-2.5'>" +
+        (a.CHECKIN_PHOTO && a.CHECKIN_PHOTO !== '-' ? "<img src='" + esc(a.CHECKIN_PHOTO) + "' class='w-10 h-10 rounded-lg object-cover shrink-0'>" : "<div class='w-10 h-10 rounded-lg bg-slate-200 shrink-0'></div>") +
+        "<div class='flex-1 min-w-0'><p class='text-xs font-extrabold text-slate-800 truncate'>" + esc(a.FULL_NAME) + "</p>" +
+        "<p class='text-[10px] text-slate-500'>" + esc(a.DATE) + " · masuk " + esc(a.CHECKIN_TIME || '-') + (a.CHECKOUT_TIME ? " · keluar " + esc(a.CHECKOUT_TIME) : '') + " · " + esc(String(a.LOCATION_NAME || '').replace(/^.*?:\s*/, '')) + "</p></div>" +
+        "<button onclick=\"openVerifyAtt('" + esc(a.ATT_ID) + "')\" class='px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[10px] font-bold shrink-0'>Verifikasi</button></div>").join('') + "</div>";
+    }
+
+    function renderEmersiaDuties() {
+      const el = document.getElementById('emersiaDutyList');
+      const list = emersiaPanel.duties || [];
+      if (!list.length) { el.innerHTML = emptyStateHtml('fa-hotel', 'Belum ada tugas dinas Emersia', 'Tugas dinas diatur HR di menu Dinas Luar Kota.'); return; }
+      const today = todayIso();
+      el.innerHTML = list.map(d => {
+        const endIso = toIsoDateInput(d.END_DATE);
+        const done = endIso && endIso < today;
+        return "<div class='flex items-center gap-3 border border-slate-100 rounded-xl p-3" + (done ? " opacity-60" : "") + "'>" +
+          "<div class='flex-1 min-w-0'><p class='text-xs font-extrabold text-slate-800'>" + esc(d.FULL_NAME) + "</p>" +
+          "<p class='text-[10px] text-slate-500'>" + esc(d.LOCATION_NAME) + " · " + esc(d.START_DATE) + " s/d " + esc(d.END_DATE) + "</p>" +
+          (d.REASON ? "<p class='text-[10px] text-slate-400 truncate'>" + esc(d.REASON) + "</p>" : "") + "</div>" +
+          (done ? "<span class='text-[10px] text-slate-400 font-bold'>Selesai</span>"
+            : "<button onclick=\"openDutySwap('" + esc(d.DUTY_ID) + "')\" class='px-3 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded-lg text-[10px] font-bold shrink-0'><i class='fa-solid fa-people-arrows'></i> Ganti Personel</button>") +
+          "</div>";
+      }).join('');
+    }
+
+    function findDutyForSwap(id) {
+      return (emersiaPanel.duties || []).find(d => d.DUTY_ID === id) || (cachedData.duties || []).find(d => d.DUTY_ID === id) || null;
+    }
+
+    async function openDutySwap(dutyId) {
+      if (!emersiaPanel.users || !emersiaPanel.users.length) await loadEmersiaPanel();
+      const d = findDutyForSwap(dutyId);
+      if (!d) { showToast('Data tugas dinas tidak ditemukan. Muat ulang data.', true); return; }
+      document.getElementById('swapDutyId').value = d.DUTY_ID;
+      document.getElementById('swapInfo').innerHTML = "<p><b>" + esc(d.FULL_NAME) + "</b> · " + esc(d.LOCATION_NAME) + "</p><p class='text-[11px] text-slate-500'>Periode " + esc(d.START_DATE) + " s/d " + esc(d.END_DATE) + "</p>";
+      const users = (emersiaPanel.users && emersiaPanel.users.length ? emersiaPanel.users : (cachedData.users || []).filter(isActiveUser))
+        .filter(u => !sameEmp(u.EMP_ID, d.EMP_ID));
+      document.getElementById('swapNewEmp').innerHTML = "<option value=''>— Pilih karyawan —</option>" +
+        users.map(u => "<option value='" + esc(u.EMP_ID) + "'>" + esc(u.FULL_NAME) + (u.DEPARTMENT ? " (" + esc(u.DEPARTMENT) + ")" : "") + "</option>").join('');
+      const start = toIsoDateInput(d.START_DATE), end = toIsoDateInput(d.END_DATE), today = todayIso();
+      const from = document.getElementById('swapFrom');
+      from.min = start; from.max = end;
+      from.value = today < start ? start : (today > end ? end : today);
+      document.getElementById('swapNote').value = '';
+      document.getElementById('modalDutySwap').classList.remove('hidden');
+    }
+    function closeDutySwap() { document.getElementById('modalDutySwap').classList.add('hidden'); }
+
+    async function submitDutySwap() {
+      const newEmpId = document.getElementById('swapNewEmp').value;
+      if (!newEmpId) { showToast('Pilih karyawan pengganti.', true); return; }
+      const btn = document.getElementById('btnSubmitSwap');
+      btn.disabled = true;
+      try {
+        const res = await apiCall('swapDuty', { dutyId: document.getElementById('swapDutyId').value, newEmpId,
+          fromDate: document.getElementById('swapFrom').value, note: document.getElementById('swapNote').value.trim() });
+        showToast(res.message, !res.success);
+        if (res.success) { closeDutySwap(); await loadDashboardData(); loadEmersiaPanel(); }
+      } finally { btn.disabled = false; }
+    }
+
+    async function openVerifyAtt(attId) {
+      if (!(emersiaPanel.pending || []).some(a => a.ATT_ID === attId)) await loadEmersiaPanel();
+      const a = (emersiaPanel.pending || []).find(x => x.ATT_ID === attId);
+      if (!a) { showToast('Absen ini sudah diverifikasi. Muat ulang data.', true); return; }
+      document.getElementById('verifyAttId').value = a.ATT_ID;
+      const photo = a.CHECKIN_PHOTO && a.CHECKIN_PHOTO !== '-' ? "<img src='" + esc(a.CHECKIN_PHOTO) + "' class='w-20 h-20 rounded-xl object-cover shrink-0'>" : '';
+      const maps = a.LATITUDE ? " · <a class='text-emerald-600 font-bold' target='_blank' rel='noopener' href='https://www.google.com/maps?q=" + encodeURIComponent(a.LATITUDE + ',' + a.LONGITUDE) + "'>lihat titik GPS</a>" : '';
+      document.getElementById('verifyInfo').innerHTML = "<div class='flex gap-3 bg-slate-50 rounded-xl p-3'>" + photo +
+        "<div class='min-w-0'><p class='text-sm font-extrabold text-slate-800'>" + esc(a.FULL_NAME) + "</p>" +
+        "<p class='text-[11px] text-slate-600'>" + esc(a.DATE) + " · masuk " + esc(a.CHECKIN_TIME || '-') + (a.CHECKOUT_TIME ? " · keluar " + esc(a.CHECKOUT_TIME) : '') + "</p>" +
+        "<p class='text-[11px] text-slate-500'>" + esc(String(a.LOCATION_NAME || '').replace(/^.*?:\s*/, '')) + " · jarak " + esc(a.DISTANCE_METERS) + " m" + maps + "</p>" +
+        "<p class='text-[10px] text-amber-700 mt-1'>Belum terdaftar tugas dinas di lokasi ini.</p></div></div>";
+      const cands = a.CANDIDATE_DUTIES || [];
+      document.getElementById('verifyDutySel').innerHTML = cands.length
+        ? cands.map(d => "<option value='" + esc(d.DUTY_ID) + "'>" + esc(d.FULL_NAME) + " (" + esc(d.START_DATE) + " s/d " + esc(d.END_DATE) + ")</option>").join('')
+        : "<option value=''>Tidak ada tugas yang bisa digantikan</option>";
+      document.querySelectorAll('input[name="verifyDecision"]').forEach(r => { r.checked = false; });
+      const def = document.querySelector('input[name="verifyDecision"][value="' + (cands.length ? 'REPLACE' : 'EXTRA') + '"]');
+      if (def) def.checked = true;
+      document.getElementById('verifyNote').value = '';
+      onVerifyDecisionChange();
+      document.getElementById('modalVerifyAtt').classList.remove('hidden');
+    }
+    function closeVerifyAtt() { document.getElementById('modalVerifyAtt').classList.add('hidden'); }
+    function onVerifyDecisionChange() {
+      const v = (document.querySelector('input[name="verifyDecision"]:checked') || {}).value;
+      document.getElementById('verifyDutySel').disabled = v !== 'REPLACE';
+      const btn = document.getElementById('btnSubmitVerify');
+      btn.className = 'flex-1 py-2.5 text-white rounded-xl text-xs font-bold ' + (v === 'REJECT' ? 'bg-red-600 hover:bg-red-700' : 'bg-amber-600 hover:bg-amber-700');
+      btn.innerText = v === 'REJECT' ? 'Tolak Absen' : 'Setujui';
+    }
+    async function submitVerifyAtt() {
+      const decision = (document.querySelector('input[name="verifyDecision"]:checked') || {}).value;
+      if (!decision) { showToast('Pilih keputusan verifikasi.', true); return; }
+      const dutyId = document.getElementById('verifyDutySel').value;
+      if (decision === 'REPLACE' && !dutyId) { showToast('Pilih tugas dinas yang digantikan.', true); return; }
+      if (decision === 'REJECT' && !confirm('Tolak dan hapus absen ini?')) return;
+      const btn = document.getElementById('btnSubmitVerify');
+      btn.disabled = true;
+      try {
+        const res = await apiCall('verifyDutyAttendance', { attId: document.getElementById('verifyAttId').value, decision, dutyId,
+          note: document.getElementById('verifyNote').value.trim() });
+        showToast(res.message, !res.success);
+        if (res.success) { closeVerifyAtt(); await loadDashboardData(); loadEmersiaPanel(); }
+      } finally { btn.disabled = false; }
+    }
+
+    async function saveEmersiaCoordinator() {
+      const v = document.getElementById('emersiaCoordSel').value;
+      const res = await apiCall('saveEmersiaCoordinators', { empIds: v ? [v] : [] });
+      showToast(res.message, !res.success);
+    }
+
+    function renderEmersiaAlerts() {
+      const info = cachedData.emersia || { isCoordinator: false, pending: [] };
+      const isAdmin = currentUser && currentUser.ROLE === 'ADMIN';
+      const pending = info.pending || [];
+      const nav = document.getElementById('nav-emersia');
+      if (nav) {
+        nav.classList.toggle('hidden', !info.isCoordinator || isAdmin);
+        if (info.isCoordinator && !isAdmin) document.getElementById('adminNavGroup').classList.remove('hidden');
+        const badge = document.getElementById('badgeEmersiaCount');
+        badge.innerText = pending.length; badge.classList.toggle('hidden', !pending.length);
+      }
+      const box = document.getElementById('emersiaAlertBox');
+      if (!box) return;
+      if (!pending.length || !(isAdmin || info.isCoordinator)) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+      box.innerHTML = "<p class='text-xs font-extrabold text-amber-900'><i class='fa-solid fa-hotel'></i> Absen dinas menunggu verifikasi</p>" + pending.map(a =>
+        "<div class='flex items-center justify-between gap-2 bg-white rounded-xl px-3 py-2 border border-amber-100'>" +
+        "<p class='text-[11px] font-semibold text-slate-700'>" + esc(a.FULL_NAME) + " absen " + esc(a.DATE) + " jam " + esc(a.TIME) + " di " + esc(a.LOCATION) + " (belum ditugaskan)</p>" +
+        "<button onclick=\"openVerifyAtt('" + esc(a.ATT_ID) + "')\" class='px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[10px] font-bold shrink-0'>Verifikasi</button></div>").join('');
+      box.classList.remove('hidden');
+    }
+    function emersiaNotificationItems() {
+      return ((cachedData.emersia || {}).pending || []).map(a => ({
+        icon: 'fa-hotel', color: 'text-amber-600 bg-amber-50', unread: true,
+        title: 'Verifikasi absen dinas: ' + a.FULL_NAME,
+        sub: a.DATE + ' jam ' + a.TIME + ' di ' + a.LOCATION,
+        action: "openVerifyAtt('" + esc(a.ATT_ID) + "')"
       }));
     }
   </script>

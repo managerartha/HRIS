@@ -693,7 +693,7 @@ function build_backup_zip(string $zipPath, bool $includeFiles): void
 /* Pembaruan struktur database otomatis (tanpa perlu buka phpMyAdmin)  */
 /* ------------------------------------------------------------------ */
 
-const SCHEMA_VERSION = 10;
+const SCHEMA_VERSION = 11;
 
 function column_exists(string $table, string $col): bool
 {
@@ -858,6 +858,15 @@ function ensure_schema(): void
             }
         }
         q("INSERT IGNORE INTO contract_config (cfg_key, cfg_value) VALUES ('EVALUATORS', ?)", [json_encode($map)]);
+    }
+    if ($ver < 11) {
+        // Verifikasi absen pengganti dinas (Hotel Emersia). Hanya menambah kolom; data lama tidak diubah.
+        add_column_if_missing('attendance', 'verify_status', "verify_status VARCHAR(10) NOT NULL DEFAULT ''");
+        add_column_if_missing('attendance', 'verify_duty_id', "verify_duty_id VARCHAR(20) NOT NULL DEFAULT ''");
+        add_column_if_missing('attendance', 'verify_by', "verify_by VARCHAR(150) NOT NULL DEFAULT ''");
+        // Koordinator Emersia default: Gunawan (bisa diubah Admin di menu Dinas Luar Kota)
+        $gun = q_one("SELECT emp_id FROM users WHERE full_name LIKE '%Gunawan%' AND is_active = 1 ORDER BY emp_id LIMIT 1");
+        q("INSERT IGNORE INTO contract_config (cfg_key, cfg_value) VALUES ('EMERSIA_COORDINATORS', ?)", [json_encode($gun ? [$gun['emp_id']] : [])]);
     }
 
     q("INSERT INTO settings (setting_key, setting_value, description) VALUES ('SCHEMA_VERSION', ?, 'Versi struktur database (otomatis)')
